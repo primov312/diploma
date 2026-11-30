@@ -12,6 +12,7 @@ export type SectionHeaderProps = {
   eyebrow?: ReactNode;
 };
 
+// Section title with optional eyebrow and subtitle, centred or left-aligned.
 const SectionHeader = ({
   title,
   subtitle,

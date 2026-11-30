@@ -31,11 +31,13 @@ public class AccountStateFilter extends OncePerRequestFilter {
         this.jdbc = jdbc;
     }
 
+    /** Only signed-in API requests are checked. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !request.getRequestURI().startsWith("/api/");
     }
 
+    /** End the session when the account no longer matches it, then continue the request. */
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -49,6 +51,7 @@ public class AccountStateFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    /** True when the account still exists, is enabled and has the same role and partner. */
     private boolean stillValid(AuthenticatedUser user) {
         return jdbc.query("""
                         SELECT u.role, u.enabled, s.partner_id FROM users u

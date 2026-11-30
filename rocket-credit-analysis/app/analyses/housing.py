@@ -27,6 +27,7 @@ class ClaimedHousing(BaseModel):
     building: str = Field(..., min_length=1, max_length=40)
 
 
+# Request body for the housing check: the uploaded image plus the claimed housing details.
 class HousingDocumentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     imageData: str = Field(..., min_length=1, max_length=7_000_000)
@@ -34,6 +35,7 @@ class HousingDocumentRequest(BaseModel):
     claimed: ClaimedHousing
 
 
+# Result sent back to the backend, which compares the document type with the requested situation.
 class HousingDocumentExtraction(BaseModel):
     status: Literal["EXTRACTED", "AI_UNAVAILABLE"]
     dataSource: DataSource
@@ -52,8 +54,10 @@ class HousingDocumentExtraction(BaseModel):
     fieldChecks: dict[str, float] | None = None
 
 
+# Address printed on every prepared demo housing sample.
 RILEY_HOME = {"holder": "Riley Review", "postalCode": "1051", "street": "Minta utca", "building": "12"}
 
+# The questions Jev is asked for housing documents, plus the hashes of the demo samples.
 HOUSING_CHECK = DocumentCheck(
     name="housing",
     kind_question="What does the document in `document` show about how `claimed.holder` lives in the home?",
@@ -82,6 +86,7 @@ HOUSING_CHECK = DocumentCheck(
 )
 
 
+# Run the shared document check; the requested situation itself is not sent to Jev.
 def extract_housing_document(image_data: str, mime_type: str, claimed: ClaimedHousing,
                              settings: Settings) -> HousingDocumentExtraction:
     details = claimed.model_dump(exclude={"housingSituation"})

@@ -21,8 +21,10 @@ export const DataTable = ({ caption, head, children }: { caption: string; head: 
   </div>
 );
 
+// Table cell with the shared padding.
 export const Td = ({ children, className }: { children: ReactNode; className?: string }) => <td className={cn('p-3 align-top', className)}>{children}</td>;
 
+// A labelled key figure.
 export const Tile = ({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) => (
   <div className="rounded-lg border border-gray-200 bg-white p-4">
     <p className="text-sm text-gray-600">{label}</p>
@@ -31,18 +33,21 @@ export const Tile = ({ label, value, hint }: { label: string; value: ReactNode; 
   </div>
 );
 
+// Colour classes for each status value.
 const TONES: Record<string, string> = {
   ACTIVE: 'border-success-100 bg-success-50 text-success-700', UP: 'border-success-100 bg-success-50 text-success-700',
   APPROVED: 'border-success-100 bg-success-50 text-success-700', ENABLED: 'border-success-100 bg-success-50 text-success-700',
   REJECTED: 'border-error-100 bg-error-50 text-error-700', DOWN: 'border-error-100 bg-error-50 text-error-700',
   DISABLED: 'border-error-100 bg-error-50 text-error-700', INACTIVE: 'border-gray-200 bg-gray-50 text-gray-600',
 };
+// Coloured status label.
 export const Pill = ({ value, label }: { value: string; label?: string }) => (
   <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold', TONES[value] ?? 'border-gray-200 bg-gray-50 text-gray-700')}>
     {label ?? value.replaceAll('_', ' ').toLowerCase()}
   </span>
 );
 
+// Previous/next page navigation with a "page x of y" label.
 export const Pager = ({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (page: number) => void }) => {
   const pages = Math.max(1, Math.ceil(total / size));
   return <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
@@ -54,5 +59,6 @@ export const Pager = ({ page, size, total, onPage }: { page: number; size: numbe
   </nav>;
 };
 
+// Local date-time text and "3 months"-style term text.
 export const dateTime = (iso: string) => new Date(iso).toLocaleString();
 export const termText = (unit: 'WEEK' | 'MONTH', count: number) => `${count} ${unit === 'WEEK' ? 'week' : 'month'}${count === 1 ? '' : 's'}`;

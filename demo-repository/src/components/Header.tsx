@@ -6,8 +6,10 @@ import { useAuth } from '../auth/AuthContext';
 import { homeFor } from '../auth/roles';
 import { Icon, type IconName } from './common/Icon';
 
+// One navigation entry; `also` lists extra paths that keep the entry highlighted.
 type NavItem = { to: string; label: string; icon: IconName; also?: string[] };
 
+// Navigation for signed-out visitors.
 const publicLinks: NavItem[] = [
   { to: '/marketplace', label: 'Marketplace', icon: 'store' },
   { to: '/how-it-works', label: 'How it works', icon: 'info' },
@@ -21,6 +23,7 @@ const accountLinks: NavItem[] = [
   { to: '/balance', label: 'Wallet', icon: 'wallet', also: ['/repayments', '/history'] },
   { to: '/consents', label: 'Privacy', icon: 'shield' },
 ];
+// Navigation for sellers and administrators.
 const sellerLinks: NavItem[] = [
   { to: '/seller', label: 'Overview', icon: 'chart' },
   { to: '/seller/orders', label: 'Orders', icon: 'file' },
@@ -33,16 +36,19 @@ const adminLinks: NavItem[] = [
   { to: '/admin/partners', label: 'Partners', icon: 'building' },
   { to: '/admin/audit', label: 'Audit log', icon: 'activity' },
 ];
+// Which navigation set each role sees, and the shared link style.
 const LINKS: Record<Role, NavItem[]> = { CUSTOMER: accountLinks, SELLER: sellerLinks, ADMIN: adminLinks };
 const linkClass = (active: boolean) => 'flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold transition-colors '
   + (active ? 'bg-white/15 text-white' : 'text-primary-100 hover:bg-white/10 hover:text-white');
 
+// Top bar with the logo, role-specific navigation and a mobile menu.
 const Header = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading, logout } = useAuth();
   const menuButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  // Close the mobile menu on navigation and on Escape.
   useEffect(() => { setOpen(false); }, [location.pathname, location.search]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape' && open) { setOpen(false); menuButton.current?.focus(); } };
@@ -50,6 +56,7 @@ const Header = () => {
     return () => document.removeEventListener('keydown', close);
   }, [open]);
 
+  // The same links are used for the desktop bar and the mobile menu.
   const links = !loading && user ? LINKS[user.role] : publicLinks;
   const items = <>
     {links.map((item) => <NavLink key={item.to} to={item.to} end={item.to === '/seller' || item.to === '/admin'}

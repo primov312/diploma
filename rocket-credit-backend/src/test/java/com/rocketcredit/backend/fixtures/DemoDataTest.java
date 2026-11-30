@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
 
+/** Demo data: catalog, personas, starter data and staff accounts, loaded once and idempotently. */
 class DemoDataTest extends AbstractIntegrationTest {
 
     @Autowired DemoDataLoader loader;

@@ -9,12 +9,14 @@ from app.main import app
 from app.settings import Settings
 from tests.jev_support import asset, document_answers, jev_answers, jev_settings
 
+# Each prepared housing sample and the document type it shows.
 SAMPLES = {"renting": "RENTAL_AGREEMENT", "owner": "OWNERSHIP_RECORD", "family": "FAMILY_DECLARATION",
            "other": "ACCOMMODATION_CONFIRMATION"}
 RILEY = ClaimedHousing(housingSituation="OWNER", holder="Riley Review", postalCode="1051", street="Minta utca", building="12")
 CONTRACT = base64.b64encode(b"\x89PNG\r\n\x1a\n a customer's scan of a purchase contract").decode()
 
 
+# A prepared housing sample image as base64.
 def sample(name: str) -> str:
     return asset(f"sample-housing-{name}.png")
 
@@ -30,6 +32,7 @@ def test_fixture_mode_recognizes_each_prepared_document(name, document_type):
 def test_fixture_mode_reports_a_different_name_and_leaves_other_uploads_unchecked():
     avery = extract_housing_document(sample("owner"), "image/png", RILEY.model_copy(update={"holder": "Avery Approve"}), Settings())
     assert avery.fieldChecks["holder"] == 0.01 and avery.holder is None
+
     other = extract_housing_document(CONTRACT, "image/png", RILEY, Settings())
     assert other.status == "AI_UNAVAILABLE" and other.dataSource == "USER_UPLOAD"
 
@@ -55,6 +58,7 @@ def test_failure_and_missing_key_report_ai_unavailable(monkeypatch):
     jev_answers(monkeypatch, None, status=503)
     failed = extract_housing_document(sample("renting"), "image/png", RILEY, jev_settings())
     assert failed.status == "AI_UNAVAILABLE" and failed.fieldChecks is None
+
     missing = extract_housing_document(sample("renting"), "image/png", RILEY, jev_settings(typesafe_api_key=""))
     assert missing.status == "AI_UNAVAILABLE" and missing.promptVersion == "housing-jev-v2"
 
@@ -63,6 +67,7 @@ def test_endpoint_requires_token_and_refuses_unreadable_images(monkeypatch):
     monkeypatch.setenv("ANALYSIS_DEMO_PROVIDER_MODE", "FIXTURE")
     body = {"imageData": sample("family"), "mimeType": "image/png", "claimed": RILEY.model_dump()}
     headers = {"X-Analysis-Token": "test-secret"}
+
     with TestClient(app) as c:
         assert c.post("/demo-analysis/housing", json=body).status_code == 401
         ok = c.post("/demo-analysis/housing", json=body, headers=headers)

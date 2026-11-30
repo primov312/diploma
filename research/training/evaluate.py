@@ -29,6 +29,7 @@ from app.rules.combiner import combine           # noqa: E402
 PARTNER_CAP = Decimal("1500.00")   # synthetic data has no partner; use the largest demo cap
 
 
+# Turn one CSV row into the same ScoreRequest the backend would send.
 def to_request(r: dict, use_ai: bool) -> ScoreRequest:
     return ScoreRequest(
         requestedAmount=Decimal(r["requestedAmount"]), partnerCap=PARTNER_CAP, useAi=use_ai,
@@ -47,6 +48,7 @@ def auc(scores: np.ndarray, labels: np.ndarray) -> float:
     """ROC-AUC via the rank statistic (ties get average rank)."""
     order = np.argsort(scores)
     ranks = np.empty(len(scores)); ranks[order] = np.arange(1, len(scores) + 1)
+
     # average ranks for ties
     s_sorted = scores[order]
     i = 0
@@ -57,16 +59,20 @@ def auc(scores: np.ndarray, labels: np.ndarray) -> float:
         if j > i:
             ranks[order[i:j + 1]] = (i + 1 + j + 1) / 2
         i = j + 1
+
     pos = labels == 1
     n_pos, n_neg = pos.sum(), (~pos).sum()
     return float((ranks[pos].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
 
 
+# Confusion-matrix counts and rates, treating "not APPROVED" as predicted risky.
 def confusion(pred_risky: np.ndarray, labels: np.ndarray) -> dict:
     tp = int(((pred_risky == 1) & (labels == 1)).sum()); fp = int(((pred_risky == 1) & (labels == 0)).sum())
     fn = int(((pred_risky == 0) & (labels == 1)).sum()); tn = int(((pred_risky == 0) & (labels == 0)).sum())
+
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
+
     approved = fn + tn
     return {"tp": tp, "fp": fp, "fn": fn, "tn": tn,
             "precision_default": round(precision, 4), "recall_default": round(recall, 4),
@@ -74,20 +80,24 @@ def confusion(pred_risky: np.ndarray, labels: np.ndarray) -> dict:
             "default_rate_among_approved": round(fn / approved, 4) if approved else None}
 
 
+# Score every test row with rules only and with rules + AI, then write JSON, CSV and Markdown results.
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=str(HERE / "data"))
     ap.add_argument("--results", default=str(HERE / "../results"))
     args = ap.parse_args()
 
+    # Load the real policy and model artifact used by the service.
     policy = load_policy(str((HERE / "../../rocket-credit-analysis/app/policy.json").resolve()))
     model = load_model(str((HERE / "../../rocket-credit-analysis/app/model/model-v1.json").resolve()))
     assert model is not None
 
+    # Read the held-out test rows.
     with (pathlib.Path(args.data) / "test.csv").open() as fh:
         rows = list(csv.DictReader(fh))
     labels = np.array([int(r["default"]) for r in rows])
 
+    # Run both modes on every row and keep a few rows where the decisions differ.
     rules_score, hybrid_score, ai_risk = [], [], []
     rules_dec, hybrid_dec = [], []
     examples = []
@@ -112,6 +122,7 @@ def main() -> None:
     within = np.array([d != "REJECTED" or s >= policy.thresholds["review"] for d, s in zip(rules_dec, rules_score)])
     gated = ~np.isin(rules_dec, ["APPROVED", "REVIEW"]) & (rules_score >= policy.thresholds["approve"])  # rejected purely by amount
 
+    # Collect all metrics into one result document.
     result = {
         "dataset": {"testApplications": int(len(rows)), "testCustomers": len({r["customerId"] for r in rows}),
                     "defaultRate": round(float(labels.mean()), 4), "partnerCapAssumed": str(PARTNER_CAP)},
@@ -128,6 +139,7 @@ def main() -> None:
         "examples": examples,
     }
 
+    # Write the machine-readable results.
     out = pathlib.Path(args.results); out.mkdir(parents=True, exist_ok=True)
     (out / "evaluation.json").write_text(json.dumps(result, indent=2) + "\n")
     with (out / "confusion_matrices.csv").open("w", newline="") as fh:
@@ -136,6 +148,7 @@ def main() -> None:
             d = result["decisions"][mode]
             w.writerow([mode, d["tp"], d["fp"], d["fn"], d["tn"], d["precision_default"], d["recall_default"], d["approval_rate"], d["default_rate_among_approved"]])
 
+    # Write the human-readable Markdown report.
     r, h = result["decisions"]["rules"], result["decisions"]["hybrid"]
     md = f"""# Rules vs rules + AI on held-out synthetic customers
 

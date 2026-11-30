@@ -16,6 +16,7 @@ public class AffordabilityJobs {
         this.costs = costs;
     }
 
+    /** Queue a job for a given generation, with the current local cost context pinned to it. */
     @Transactional
     public long enqueue(long userId, long generation, int revision) {
         jdbc.queryForObject("SELECT generation FROM financial_input_state WHERE user_id=? FOR UPDATE", Long.class, userId);
@@ -29,6 +30,7 @@ public class AffordabilityJobs {
                 """, Long.class, userId, generation, revision, context);
     }
 
+    /** Bump the generation and queue a new job. */
     @Transactional
     public long recalculate(long userId) {
         var state = jdbc.queryForMap("SELECT current_revision,generation FROM financial_input_state WHERE user_id=? FOR UPDATE", userId);

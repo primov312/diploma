@@ -27,6 +27,7 @@ DataSource = Literal["SYNTHETIC", "USER_UPLOAD"]
 AnalysisMode = Literal["FIXTURE", "AI"]
 
 
+# Configuration of one document check (address or housing).
 @dataclass(frozen=True)
 class DocumentCheck:
     name: str                                       # "address" or "housing"; prefixes the prompt version
@@ -36,11 +37,13 @@ class DocumentCheck:
     samples: dict[str, tuple[str, dict[str, str]]]  # SHA-256 of a prepared sample → (document type, printed values)
 
 
+# Decode the base64 upload and make sure it is the declared PNG/JPEG within the size limit.
 def read_image(image_data: str, mime_type: str) -> bytes:
     try:
         data = base64.b64decode(image_data, validate=True)
     except Exception as exc:
         raise ValueError("invalid image encoding") from exc
+
     if not data or len(data) > MAX_IMAGE_BYTES:
         raise ValueError("the image must be between 1 byte and 5 MB")
     if not data.startswith(SIGNATURES.get(mime_type, b"-")):
@@ -54,6 +57,7 @@ def check_document(check: DocumentCheck, image_data: str, mime_type: str, claime
     claim = {name: value for name, value in claimed.items() if value}  # nothing is asked about an empty detail
     sample = check.samples.get(hashlib.sha256(read_image(image_data, mime_type)).hexdigest())
     base: dict = {"dataSource": "SYNTHETIC" if sample else "USER_UPLOAD"}
+
     if not jev.ai_mode(settings):
         base |= {"analysisMode": "FIXTURE", "provider": "FIXTURE", "modelVersion": None,
                  "promptVersion": f"{check.name}-fixture-v2"}
@@ -67,6 +71,7 @@ def check_document(check: DocumentCheck, image_data: str, mime_type: str, claime
              "promptVersion": f"{check.name}-jev-v2"}
     if not jev.configured(settings):
         return {"status": "AI_UNAVAILABLE", **base}
+
     questions: dict = {name: Noul(instructions=check.fields[name] + READING_RULES) for name in claim}
     questions["documentType"] = Choice(instructions=check.kind_question, criteria=check.kinds | {"UNCERTAIN": UNCERTAIN})
     try:
@@ -85,5 +90,6 @@ def _result(claim: dict[str, str], checks: dict[str, float], document_type: str,
             "evidenceQuotes": list(shown.values())}
 
 
+# Compare two values ignoring letter case and extra whitespace.
 def _same(left: str, right: str | None) -> bool:
     return right is not None and " ".join(left.split()).casefold() == " ".join(right.split()).casefold()

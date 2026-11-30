@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 
 import import_budapest_location_prices as location
 
+# Hungarian Post's official postcode list.
 POSTAL_URL = 'https://httpmegosztas.posta.hu/PartnerExtra/OUT/ZipCodes.xml'
 # id, UI label, exact published product, normalized unit, package quantity, monthly quantity, product ID, loose
 PRODUCTS = [
@@ -33,17 +34,20 @@ PRODUCTS = [
     ('cheese','Cheese','Tesco zsíros, félkemény trappista sajt 700 g','KG','.7','1','2004010616075',False),
     ('oil','Sunflower oil','Golden Imperial 100% finomított napraforgó étolaj 1 l','LITRE','1','1','111272111',False),
 ]
+# Default household profile used for the published monthly figures.
 DEFAULTS = {'apartmentSize':'50','rentSharers':1,'otherSpending':'0',
             'groceryQuantities':{p[0]:p[5] for p in PRODUCTS}}
 CENT = Decimal('.01')
 
 
+# Map each residential Budapest postcode to its district; special/institutional codes are skipped.
 def parse_postcodes(raw: bytes) -> list[dict]:
     if b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
         raise location.PricingError('Unexpected XML declarations')
     root = ET.fromstring(raw)
     if root.tag != 'zipCodes':
         raise location.PricingError('Postcode XML structure changed')
+
     rows = []
     for el in root:
         if el.findtext('city') != 'Budapest':
@@ -58,11 +62,13 @@ def parse_postcodes(raw: bytes) -> list[dict]:
     return sorted(rows,key=lambda r:r['postalCode'])
 
 
+# Regular price of one Tesco product, with its published package size checked as well.
 def parse_product(html: str, product: tuple) -> Decimal:
     soup = location.soup_for(html)
     heading = soup.find('h1')
     if not heading or location.normalize(heading.get_text(' ')) != product[2]:
         raise location.PricingError(f'Product name changed: {product[0]}')
+
     texts=[]
     for node in heading.next_elements:
         if getattr(node,'name',None) in ('h1','h2'):
@@ -76,6 +82,7 @@ def parse_product(html: str, product: tuple) -> Decimal:
     match=re.search(pattern,text)
     if not match:
         raise location.PricingError(f'Price/unit field changed: {product[0]}')
+
     if not product[7]:
         # Verify the published package size; never substitute the rounded shelf unit price.
         body=location.normalize(soup.get_text(' '))
@@ -93,10 +100,12 @@ def parse_product(html: str, product: tuple) -> Decimal:
     return location.hungarian_number(match[1])
 
 
+# Fetch postcodes and grocery prices and combine them with an existing housing snapshot.
 def fetch_snapshot(housing_input: Path, grocery_input: Path | None = None) -> dict:
     housing_snapshot=location.load_snapshot(housing_input)
     result=location.calculate(housing_snapshot)
     now=datetime.now(timezone.utc).isoformat()
+
     postal={'sourceUrl':POSTAL_URL,'retrievedAt':now,'mappings':parse_postcodes(location.download(POSTAL_URL))}
     if grocery_input:
         saved=load(grocery_input)
@@ -109,6 +118,7 @@ def fetch_snapshot(housing_input: Path, grocery_input: Path | None = None) -> di
             url=f'https://bevasarlas.tesco.hu/shop/hu-HU/products/{p[6]}'
             price=parse_product(location.download(url).decode('utf-8'),p)
             groceries.append(product_record(p,price,now))
+
     snapshot={'schemaVersion':1,'city':'Budapest','countryCode':'HU','currency':'HUF',
               'housingDatasetVersion':result['datasetVersion'],'housing':housing_snapshot['housing'],
               'postal':postal,'groceries':groceries,'defaults':copy.deepcopy(DEFAULTS)}
@@ -116,6 +126,7 @@ def fetch_snapshot(housing_input: Path, grocery_input: Path | None = None) -> di
     return snapshot
 
 
+# One grocery product as stored in the snapshot, including its normalized unit price.
 def product_record(p: tuple, price: Decimal, retrieved_at: str) -> dict:
     unit_price=price/Decimal(p[4])
     return {'id':p[0],'label':p[1],'description':p[2],'unit':p[3],
@@ -125,12 +136,14 @@ def product_record(p: tuple, price: Decimal, retrieved_at: str) -> dict:
             'retrievedAt':retrieved_at,'observedAt':None,'channel':'retailer_online_regular_price'}
 
 
+# Validate a snapshot and compute each district's monthly rent, groceries and total.
 def calculate(snapshot: dict) -> dict:
     try:
         if (snapshot['schemaVersion'],snapshot['city'],snapshot['countryCode'],snapshot['currency'])!=(1,'Budapest','HU','HUF'):
             raise location.PricingError('Expected Budapest monthly snapshot schema 1 in HUF')
         if snapshot['defaults']!=DEFAULTS:
             raise location.PricingError('Default profile changed; create a new schema for changed defaults')
+        # Housing data must be a valid, complete district dataset.
         housing=snapshot['housing']
         location.timestamp(housing['retrievedAt'])
         location.source_url(housing['sourceUrl'])
@@ -146,6 +159,7 @@ def calculate(snapshot: dict) -> dict:
             if type(d['districtNumber']) is not int or d['districtId']!='budapest-'+location.ROMANS[d['districtNumber']-1].lower() or d['observedAt']!=housing['observedAt']:
                 raise location.PricingError('District ID/date mismatch')
             location.positive(d['rentPerM2'],'rent/m²')
+        # Postcodes must map uniquely onto the same 23 districts.
         postal=snapshot['postal']
         if postal['sourceUrl']!=POSTAL_URL:
             raise location.PricingError('Unsupported postcode source')
@@ -158,6 +172,7 @@ def calculate(snapshot: dict) -> dict:
             code=m['postalCode']
             if not re.fullmatch(r'1(?:0[1-9]|1[0-9]|2[0-3])[1-9]',code) or m['districtId']!='budapest-'+location.ROMANS[int(code[1:3])-1].lower():
                 raise location.PricingError('Invalid residential postcode mapping')
+        # Groceries: exactly the 12 known products; their unit prices make up the monthly food baseline.
         groceries=snapshot['groceries']
         if len(groceries)!=12 or {g['id'] for g in groceries}!={p[0] for p in PRODUCTS}:
             raise location.PricingError('Exactly 12 named grocery products required')
@@ -176,6 +191,7 @@ def calculate(snapshot: dict) -> dict:
                 if Decimal(g['unitPrice'])!=unit_price.quantize(Decimal('.000001'),rounding=ROUND_HALF_UP):
                     raise location.PricingError('Normalized unit price mismatch')
                 grocery_base+=unit_price*Decimal(DEFAULTS['groceryQuantities'][g['id']])
+            # Rent for the default apartment size; groceries scaled by the district's rent coefficient.
             mean=sum(Decimal(d['rentPerM2']) for d in districts)/23
             rows=[]
             for d in sorted(districts,key=lambda d:d['districtNumber']):
@@ -184,6 +200,7 @@ def calculate(snapshot: dict) -> dict:
                 if rent+grocery>=Decimal('10000000000'):
                     raise location.PricingError('Monthly total overflow')
                 rows.append({'districtId':d['districtId'],'monthlyRent':rent,'monthlyGroceries':grocery,'monthlyOther':Decimal(0),'monthlyTotal':rent+grocery,'currency':'HUF'})
+        # The dataset version comes from a checksum of the content without retrieval timestamps.
         canonical=copy.deepcopy(snapshot)
         canonical['groceries'].sort(key=lambda g:g['id'])
         canonical['housing']['districts'].sort(key=lambda d:d['districtNumber'])
@@ -199,6 +216,7 @@ def calculate(snapshot: dict) -> dict:
         raise location.PricingError(f'Malformed monthly snapshot: {exc}') from exc
 
 
+# Write the monthly costs and postcode mappings in one transaction and make them the active dataset.
 def import_snapshot(snapshot: dict, connection) -> str:
     result=calculate(snapshot)
     version=result['datasetVersion']
@@ -212,6 +230,7 @@ def import_snapshot(snapshot: dict, connection) -> str:
         observed=cur.fetchone()
         if actual!=expected or not observed or str(observed[0])!=snapshot['housing']['observedAt']:
             raise location.PricingError('Import the matching housing dataset first')
+
         cur.execute('SELECT content_checksum FROM monthly_living_cost_datasets WHERE dataset_version=%s',(version,))
         existing=cur.fetchone()
         if existing and existing[0]!=result['checksum']:
@@ -223,6 +242,7 @@ def import_snapshot(snapshot: dict, connection) -> str:
                             [(version,m['postalCode'],m['districtId'],POSTAL_URL,snapshot['postal']['retrievedAt']) for m in snapshot['postal']['mappings']])
             cur.executemany('INSERT INTO monthly_living_costs(dataset_version,district_id,monthly_rent,monthly_groceries,monthly_other,monthly_total) VALUES(%s,%s,%s,%s,%s,%s)',
                             [(version,r['districtId'],r['monthlyRent'],r['monthlyGroceries'],r['monthlyOther'],r['monthlyTotal']) for r in result['rows']])
+        # Make sure all rows were written, then switch the active dataset.
         cur.execute('SELECT count(*) FROM monthly_living_costs WHERE dataset_version=%s',(version,))
         if cur.fetchone()[0]!=23: raise location.PricingError('Incomplete monthly district rows')
         cur.execute('SELECT count(*) FROM postal_code_districts WHERE dataset_version=%s',(version,))
@@ -232,10 +252,12 @@ def import_snapshot(snapshot: dict, connection) -> str:
     return version
 
 
+# Read a snapshot JSON file.
 def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+# CLI entry point: fetch, preview, import or export a monthly snapshot.
 def main() -> int:
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest='command',required=True)
@@ -248,6 +270,7 @@ def main() -> int:
         child.add_argument('--input',type=Path,required=True)
         if name=='export': child.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
+
     try:
         if args.command=='fetch':
             snapshot=fetch_snapshot(args.housing_input,args.grocery_input)
@@ -257,6 +280,7 @@ def main() -> int:
             temporary.replace(args.output)
             print(f'Saved {args.output}')
             return 0
+        # preview / export / import work from a saved snapshot.
         snapshot=load(args.input)
         result=calculate(snapshot)
         if args.command=='preview':

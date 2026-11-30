@@ -1,10 +1,12 @@
 import type { LocationReportPricing, LocationVisitPricing } from '../../api/types';
 
+// Formatting helpers; only HTTPS source links are rendered.
 const huf = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'HUF', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const units: Record<LocationVisitPricing['unit'], string> = { BASKET: 'basket', YEAR: 'year', ENTRY: 'entry', DRINK: 'drink' };
 const displayDate = (date?: string) => date ? date.slice(0, 10) : 'Not published';
 const safeSource = (url: unknown) => typeof url === 'string' && /^https:\/\//.test(url) ? url : undefined;
 
+// Read a visit's pricing; null when the value is missing or malformed.
 function visitPricing(value: unknown): LocationVisitPricing | null {
   if (!value || typeof value !== 'object') return null;
   const price = value as LocationVisitPricing;
@@ -12,6 +14,7 @@ function visitPricing(value: unknown): LocationVisitPricing | null {
     && Number.isFinite(price.baselinePrice) && Number.isFinite(price.coff) ? price : null;
 }
 
+// Dataset version, method and source behind the location prices.
 export function LocationPricingSummary({ value }: { value: unknown }) {
   if (!value || typeof value !== 'object') return <p className="text-xs text-gray-500">Run location analysis again to attach benchmark prices to this saved report.</p>;
   const pricing = value as LocationReportPricing;
@@ -31,6 +34,7 @@ export function LocationPricingSummary({ value }: { value: unknown }) {
   </div>;
 }
 
+// The benchmark price of one visit, or why it has none.
 export function LocationVisitBenchmark({ value, status }: { value: unknown; status: unknown }) {
   const price = visitPricing(value);
   if (!price) {

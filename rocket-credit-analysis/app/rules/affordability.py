@@ -12,6 +12,7 @@ from app.reasons import AMOUNT_ABOVE_PARTNER_CAP, AMOUNT_ABOVE_POSSIBLE, AMOUNT_
 CENT = Decimal("0.01")
 
 
+# Result of the legacy (v1) affordability rule.
 @dataclass
 class AffordabilityResult:
     possible_amount: Decimal

@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+/** Facebook client: post normalization, login URL, Graph errors and token encryption. */
 class FacebookClientTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final SocialProperties props = new SocialProperties("app-1", "secret-1", "http://localhost:5173", "v23.0", "https://graph.test", "");

@@ -5,13 +5,19 @@ import java.time.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+/** Monthly repayment obligations from the customer's active loans, used by the affordability check. */
 @Service
 public class LoanObligations {
     private final JdbcTemplate jdbc; private final Clock clock;
+
     public LoanObligations(JdbcTemplate jdbc,Clock clock){this.jdbc=jdbc;this.clock=clock;}
+
+    /** Obligations as of today. */
     public BigDecimal monthly(long user) {
         return monthly(user,LocalDate.now(clock.withZone(RepaymentCalculator.ZONE)));
     }
+
+    /** Per active loan, the larger of its regular monthly installment and the amount due within a month. */
     public BigDecimal monthly(long user,LocalDate asOf) {
         LocalDate through=asOf.plusMonths(1);
         return jdbc.queryForObject("""

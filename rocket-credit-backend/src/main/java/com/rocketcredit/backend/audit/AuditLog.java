@@ -26,6 +26,7 @@ public class AuditLog {
         this.mapper = mapper;
     }
 
+    /** Insert one audit row for the given actor, action and target. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(AuthenticatedUser actor, String action, String targetType, Object targetId, Map<String, ?> details) {
         try {

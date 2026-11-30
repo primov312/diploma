@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class FeatureExecutorConfig {
 
+    /** Fixed-size pool with a bounded queue; shut down with the application. */
     @Bean(destroyMethod = "shutdown")
     ExecutorService featureExecutor(FeatureProperties props) {
         ThreadFactory factory = new ThreadFactory() {

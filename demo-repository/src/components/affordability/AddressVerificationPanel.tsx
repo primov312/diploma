@@ -9,7 +9,9 @@ import { HousingSituationPanel } from './HousingSituationPanel';
 import { MonthlyLivingCosts } from './MonthlyLivingCosts';
 import sampleAddressCard from '../../assets/sample-address-card-riley.png';
 
+// Address form with postal-code lookup, document check, housing situation and monthly living costs.
 export function AddressVerificationPanel({ onUpdated, refreshKey = 0 }: { onUpdated: () => void; refreshKey?: number }) {
+  // Saved address plus the form fields, status and messages.
   const addressState = useApi(() => meApi.address(), []);
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<PostalCodeDistrict | null>(null);
@@ -26,6 +28,7 @@ export function AddressVerificationPanel({ onUpdated, refreshKey = 0 }: { onUpda
   const [notice, setNotice] = useState('');
   const current: Address | null = addressState.status === 'ready' ? addressState.data : null;
 
+  // Fill the form from the saved address.
   useEffect(() => {
     if (!current?.available) return;
     setRevision(current.revision);
@@ -33,6 +36,7 @@ export function AddressVerificationPanel({ onUpdated, refreshKey = 0 }: { onUpda
     setBuilding(current.building ?? ''); setUnit(current.unit ?? '');
   }, [addressState.status, current?.revision]);
 
+  // Look up the district as soon as a 4-digit postal code is typed.
   useEffect(() => {
     let cancelled = false;
     setSelected(null); setPostalError(''); setResolving(false);
@@ -45,6 +49,7 @@ export function AddressVerificationPanel({ onUpdated, refreshKey = 0 }: { onUpda
     return () => { cancelled = true; };
   }, [postalCode]);
 
+  // Save the address; this also starts a new affordability calculation.
   const save = async (event: FormEvent) => {
     event.preventDefault(); setError(''); setNotice(''); setSaving(true);
     if (!selected || selected.postalCode !== postalCode) { setError('Enter a supported Budapest postal code.'); setSaving(false); return; }
@@ -62,6 +67,7 @@ export function AddressVerificationPanel({ onUpdated, refreshKey = 0 }: { onUpda
     } finally { setSaving(false); }
   };
 
+  // Upload a document image and check it against the saved address.
   const verify = async (file: File | null = evidenceFile) => {
     if (!current?.available) return;
     if (!file) { setError('Choose a document image first.'); return; }

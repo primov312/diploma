@@ -85,11 +85,14 @@ public class CreditApplicationEntity {
 
     @Column(name="quote_id")
     private Long quoteId;
+
     public Long getQuoteId(){return quoteId;}
     public void setQuoteId(Long id){quoteId=id;}
 
+    // JPA needs a no-argument constructor.
     protected CreditApplicationEntity() {}
 
+    // Getters.
     public Long getId() { return id; }
     public Long getUserId() { return userId; }
     public Long getPartnerId() { return partnerId; }
@@ -110,6 +113,7 @@ public class CreditApplicationEntity {
     public OffsetDateTime getObservedAt() { return observedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 
+    // Setters.
     public void setUserId(Long userId) { this.userId = userId; }
     public void setPartnerId(Long partnerId) { this.partnerId = partnerId; }
     public void setProductId(Long productId) { this.productId = productId; }

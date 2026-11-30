@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Finance features from the customer's current financial inputs plus local cost references. */
 @Component
 public class DbFinanceFeatureProvider implements FeatureProviders.FinanceFeatureProvider {
     private final JdbcTemplate jdbc;
@@ -20,12 +21,14 @@ public class DbFinanceFeatureProvider implements FeatureProviders.FinanceFeature
         this.costs = costs;
     }
 
+    /** Only the legacy finance section. */
     @Override
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
     public FeatureBundle.Finance finance(FeatureProviders.Context ctx) {
         return financeBundle(ctx).finance();
     }
 
+    /** Legacy finance section plus the inputs for the affordability calculation. */
     @Override
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
     public FeatureProviders.FinanceFeatures financeBundle(FeatureProviders.Context ctx) {
@@ -39,12 +42,15 @@ public class DbFinanceFeatureProvider implements FeatureProviders.FinanceFeature
                 rs.getBigDecimal("transport_cost"), rs.getBigDecimal("other_living_costs"),
                 rs.getBigDecimal("legacy_living_expenses"), rs.getBigDecimal("monthly_obligations"),
                 rs.getInt("revision"), rs.getLong("generation")), ctx.userId());
+
         if (rows.isEmpty()) return new FeatureProviders.FinanceFeatures(null, null);
         FinanceRow row = rows.getFirst();
         var reference = costs.references(costs.currentContext(ctx.userId(), row.generation()));
         BigDecimal income = row.income() == null ? BigDecimal.ZERO : row.income();
         BigDecimal obligations = row.obligations().add(loanObligations.monthly(ctx.userId(),ctx.observedAt().atZoneSameInstant(com.rocketcredit.backend.payments.RepaymentCalculator.ZONE).toLocalDate()));
+
         boolean itemized = "ITEMIZED".equals(row.mode());
+        // Effective expenses depend on the expense mode; district references act as minimums when eligible.
         BigDecimal expenses;
         if ("AUTOMATIC".equals(row.mode())) {
             expenses = row.legacyLivingExpenses();
@@ -73,6 +79,8 @@ public class DbFinanceFeatureProvider implements FeatureProviders.FinanceFeature
                 expenses = expenses.max(floor);
             }
         }
+
+        // The legacy section and the full affordability inputs for the analysis service.
         FeatureBundle.Finance legacyFinance = row.income() != null && expenses != null
                 ? new FeatureBundle.Finance(income, expenses, obligations) : null;
         var affordability = new AffordabilityRequest.Inputs(
@@ -88,6 +96,7 @@ public class DbFinanceFeatureProvider implements FeatureProviders.FinanceFeature
         return new FeatureProviders.FinanceFeatures(legacyFinance, affordability);
     }
 
+    /** One row of the current financial input revision. */
     private record FinanceRow(BigDecimal income, String mode, String housing, BigDecimal housingCost,
                               BigDecimal groceriesCost, BigDecimal utilitiesCost, BigDecimal transportCost,
                               BigDecimal otherLivingCosts, BigDecimal legacyLivingExpenses,

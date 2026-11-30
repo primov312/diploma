@@ -12,6 +12,7 @@ public record SocialProperties(
         String graphBaseUrl,
         String tokenKey
 ) {
+    /** Fill defaults. */
     public SocialProperties {
         if (metaAppId == null) metaAppId = "";
         if (metaAppSecret == null) metaAppSecret = "";
@@ -21,10 +22,12 @@ public record SocialProperties(
         if (tokenKey == null) tokenKey = "";
     }
 
+    /** True when an app id and secret are set. */
     public boolean configured() {
         return !metaAppId.isBlank() && !metaAppSecret.isBlank();
     }
 
+    /** OAuth callback URL. */
     public String redirectUri() {
         return publicBaseUrl.replaceAll("/+$", "") + "/api/me/social-connection/facebook/callback";
     }

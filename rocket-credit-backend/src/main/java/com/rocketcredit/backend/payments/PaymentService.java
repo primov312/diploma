@@ -11,14 +11,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Money operations: top-ups, purchases, credit acceptance, repayments and early settlement. */
 @Service
 public class PaymentService {
     private final JdbcTemplate jdbc; private final PaymentLedger ledger; private final CreditQuotes quotes;
     private final ProductRepository products; private final PartnerRepository partners;
     private final AffordabilityJobs jobs; private final TransactionTemplate tx;
+
     public PaymentService(JdbcTemplate jdbc,PaymentLedger ledger,CreditQuotes quotes,ProductRepository products,PartnerRepository partners,AffordabilityJobs jobs,TransactionTemplate tx) {
         this.jdbc=jdbc;this.ledger=ledger;this.quotes=quotes;this.products=products;this.partners=partners;this.jobs=jobs;this.tx=tx;
     }
+
+    /** Add demo money to the wallet. */
     public Map<String,Object> topUp(long user,String key,BigDecimal amount) {
         var value=RepaymentCalculator.positive(amount);
         return ledger.execute(user,key,"TOP_UP",Map.of("amount",value.toPlainString()),op->{
@@ -26,9 +30,13 @@ public class PaymentService {
             return result(user,"entryId",entry);
         });
     }
+
+    /** Body of a balance purchase. */
     public record Purchase(String partnerSlug,Long productId,BigDecimal expectedAmount){
         public Purchase(String partnerSlug,Long productId){this(partnerSlug,productId,null);}
     }
+
+    /** Buy a product from the wallet balance. */
     public Map<String,Object> purchase(long user,String key,Purchase request) {
         return ledger.execute(user,key,"PURCHASE",request,op->{
             var partner=Availability.require(partners.findBySlug(request.partnerSlug()==null?"":request.partnerSlug()).orElseThrow(()->ApiException.badRequest("UNKNOWN_PARTNER","Unknown store.")));
@@ -44,6 +52,8 @@ public class PaymentService {
             var response=new LinkedHashMap<>(result(user,"purchaseId",purchase));response.put("chargedAmount",product.getPrice().toPlainString());return response;
         });
     }
+
+    /** Turn an approved application (or an administrator-approved review) into a loan with its installments. */
     public Map<String,Object> accept(long user,long application,String key) {
         return ledger.execute(user,key,"ACCEPT",Map.of("applicationId",application),op->{
             var apps=jdbc.queryForList("SELECT * FROM credit_applications WHERE id=? AND user_id=?",application,user);
@@ -58,6 +68,7 @@ public class PaymentService {
             boolean offer="APPROVED".equals(app.get("decision_status")) || ("REVIEW".equals(app.get("decision_status")) && reviewed!=null);
             if(!offer || app.get("quote_id")==null)
                 throw ApiException.conflict("NOT_ACTIVATABLE","This application has no active credit offer.");
+
             var quote=quotes.get(user,((Number)app.get("quote_id")).longValue());
             if(reviewed!=null)quote=quotes.reissueForReview(user,quote,reviewed); else quotes.validate(user,quote,true);
             var schedule=quote.schedule();
@@ -73,12 +84,16 @@ public class PaymentService {
             return result(user,"loanId",loan);
         });
     }
+
+    /** Record a completed purchase in the transaction history. */
     private long recordPurchase(long user,long partner,Long product,BigDecimal amount,String description,String method,Long loan,Long entry) {
         return jdbc.queryForObject("""
             INSERT INTO transactions(user_id,partner_id,product_id,amount,occurred_on,status,paid_on_time,description,origin,payment_method,loan_id,wallet_entry_id,created_at)
             VALUES(?,?,?,?,?,'COMPLETED',true,?,'DEMO_PURCHASE',?,?,?,?) RETURNING id
             """,Long.class,user,partner,product,amount,ledger.today(),description,method,loan,entry,ledger.now());
     }
+
+    /** Pay one installment from the balance; installments are paid in order. */
     public Map<String,Object> pay(long user,long installment,String key,boolean automatic) {
         return ledger.execute(user,key,"REPAYMENT",Map.of("installmentId",installment),op->{
             var owned=jdbc.queryForList("SELECT l.id FROM loans l JOIN repayment_installments i ON i.loan_id=l.id WHERE i.id=? AND l.user_id=?",installment,user);
@@ -105,7 +120,11 @@ public class PaymentService {
             return result(user,"entryId",entry);
         });
     }
+
+    /** Log one automatic or manual payment attempt. */
     private void attempt(long installment,long op,boolean auto,String outcome){jdbc.update("INSERT INTO repayment_attempts(installment_id,operation_id,mode,outcome,created_at) VALUES(?,?,?,?,?)",installment,op,auto?"AUTOMATIC":"MANUAL",outcome,ledger.now());}
+
+    /** Quote the payoff of a loan today: remaining principal plus interest earned so far. */
     public Map<String,Object> settlementQuote(long user,long loan) {
         ledger.ensure(user);
         return tx.execute(status->{
@@ -126,6 +145,8 @@ public class PaymentService {
             return Map.of("id",id,"loanId",loan,"principal",principal.toPlainString(),"interest",earned.toPlainString(),"waivedInterest",scheduled.subtract(earned).toPlainString(),"total",principal.add(earned).toPlainString(),"expiresAt",expiry);
         });
     }
+
+    /** Pay off a loan using a valid settlement quote. */
     public Map<String,Object> settle(long user,long loan,long quoteId,String key) {
         return ledger.execute(user,key,"SETTLEMENT",Map.of("loanId",loan,"quoteId",quoteId),op->{
             var current=lockLoan(user,loan);
@@ -135,6 +156,7 @@ public class PaymentService {
             OffsetDateTime expires=jdbc.queryForObject("SELECT expires_at FROM settlement_quotes WHERE id=?",OffsetDateTime.class,quoteId);
             if(!ledger.now().isBefore(expires) || !quote.get("loan_version").equals(current.get("version")) || !"ACTIVE".equals(current.get("status")))
                 throw ApiException.conflict("QUOTE_EXPIRED","The payoff changed. Review a new settlement quote.");
+
             BigDecimal total=decimal(quote,"principal").add(decimal(quote,"interest"));
             BigDecimal shortfall=total.subtract(ledger.balance(user));if(shortfall.signum()>0)return PaymentLedger.insufficient(shortfall);
             var rows=jdbc.queryForList("SELECT * FROM repayment_installments WHERE loan_id=? AND paid_at IS NULL ORDER BY sequence FOR UPDATE",loan);
@@ -153,10 +175,15 @@ public class PaymentService {
             return result(user,"entryId",entry);
         });
     }
+
+    /** Lock one of the user's loans, or 404. */
     private Map<String,Object> lockLoan(long user,long loan) {
         return jdbc.queryForList("SELECT * FROM loans WHERE id=? AND user_id=? FOR UPDATE",loan,user).stream().findFirst().orElseThrow(()->ApiException.notFound("Loan"));
     }
+
+    /** Response with an id and the new balance. */
     private Map<String,Object> result(long user,String name,Object id){return Map.of(name,id,"balance",ledger.balance(user).toPlainString(),"currency","USD");}
+    /** Row helpers for decimals and dates. */
     static BigDecimal decimal(Map<String,Object> row,String name){return (BigDecimal)row.get(name);}
     static LocalDate date(Map<String,Object> row,String name){return ((java.sql.Date)row.get(name)).toLocalDate();}
 }

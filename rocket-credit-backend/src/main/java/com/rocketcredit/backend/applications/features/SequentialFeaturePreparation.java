@@ -18,6 +18,7 @@ public class SequentialFeaturePreparation implements FeaturePreparation {
         this.finance = finance;
     }
 
+    /** Run the providers one after another. */
     @Override
     public Sections prepare(FeatureProviders.Context ctx) {
         var preparedFinance = finance.financeBundle(ctx);
@@ -25,6 +26,7 @@ public class SequentialFeaturePreparation implements FeaturePreparation {
                 preparedFinance.affordability());
     }
 
+    /** Always SEQUENTIAL. */
     @Override
     public CreditApplicationEntity.PreparationMode mode() {
         return CreditApplicationEntity.PreparationMode.SEQUENTIAL;

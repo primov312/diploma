@@ -39,6 +39,7 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
     private MockHttpSession admin;
     private long adminId;
 
+    /** Sign in as the demo administrator. */
     @BeforeEach
     void setUp() throws Exception {
         admin = loginDemo("admin");
@@ -46,6 +47,7 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
         review("0.5210", "300.00");
     }
 
+    /** Make the mocked analysis return REVIEW with the given score and possible amount. */
     private void review(String score, String possible) {
         when(analysis.score(any())).thenReturn(new AnalysisDecision("REVIEW", new BigDecimal(score), new BigDecimal(possible), "USD",
                 List.of("PROFILE_INCOMPLETE", "SCORE_INCONCLUSIVE"),
@@ -54,10 +56,12 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
                 "rules-v4", false, "NOT_REQUESTED", null, Map.of()));
     }
 
+    /** User id by e-mail. */
     private long id(String email) {
         return testJdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }
 
+    /** Number of audit rows for an action and target. */
     private long auditCount(String action, String target) {
         return testJdbc.queryForObject("SELECT count(*) FROM audit_events WHERE action=? AND target_id=? AND actor_user_id=?",
                 Long.class, action, target, adminId);
@@ -77,6 +81,7 @@ class AdminIntegrationTest extends AbstractIntegrationTest {
         return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 
+    /** POST a review decision. */
     private org.springframework.test.web.servlet.ResultActions decide(long application, String body) throws Exception {
         return mvc.perform(postJson("/api/admin/reviews/" + application + "/decision", body, fetchCsrf()).session(admin));
     }

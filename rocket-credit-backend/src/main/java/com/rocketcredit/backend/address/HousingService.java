@@ -38,6 +38,7 @@ public class HousingService {
             "982edcc525ce25102045cc49e7c7957e8d7387840464134a8e48f147b4cee331", "prepared-ownership-record-v1",
             "4d238ba3891a4a8fe5267ed2fb42a99be8ffa6fd183a9ad7512819ba007a89b5", "prepared-family-declaration-v1",
             "59f711bd81f566f12f2b170c0e0324f3bb2eb27534e1cb4e5302ff52c09e9c70", "prepared-accommodation-v1");
+    // Which document type supports each housing situation, and readable labels for the check list.
     static final Map<HousingSituation, String> EXPECTED_DOCUMENT = Map.of(
             HousingSituation.RENTING, "RENTAL_AGREEMENT", HousingSituation.OWNER, "OWNERSHIP_RECORD",
             HousingSituation.FAMILY, "FAMILY_DECLARATION", HousingSituation.OTHER, "ACCOMMODATION_CONFIRMATION");
@@ -70,6 +71,7 @@ public class HousingService {
         this.transactions = transactions;
     }
 
+    /** The current housing situation and the most recent change attempt. */
     public HousingDtos.Current current(long userId) {
         var inputs = financialInputs.current(userId);
         OffsetDateTime verifiedAt = jdbc.query("SELECT created_at FROM housing_verifications WHERE user_id=? AND financial_revision=?",
@@ -83,6 +85,7 @@ public class HousingService {
                 attempts.isEmpty() ? null : attempts.getFirst());
     }
 
+    /** Validate the upload, have the document checked, and change the situation only when it passes. */
     public HousingDtos.Result change(long userId, int expectedRevision, HousingSituation claimed, MultipartFile image) {
         if (image == null || image.isEmpty() || image.getSize() > 5L * 1024 * 1024) {
             throw ApiException.badRequest("INVALID_EVIDENCE", "Upload a PNG or JPEG image up to 5 MB.");
@@ -130,6 +133,7 @@ public class HousingService {
         }
     }
 
+    /** Outcome status and the explanation shown to the customer. */
     record Outcome(String status, String finding) {
         boolean verified() { return "VERIFIED_DEMO".equals(status); }
     }
@@ -157,6 +161,7 @@ public class HousingService {
                 : new Outcome("NEEDS_REVIEW", "Not every detail could be confirmed on the document");
     }
 
+    /** Store the attempt and, when verified, apply the new situation; fails if details changed meanwhile. */
     private HousingDtos.Result record(long userId, int expectedRevision, int addressRevision, String previous,
                                       HousingSituation claimed, Outcome outcome, String fileId, String digest, JsonNode extraction) {
         Integer locked = jdbc.queryForObject("SELECT current_revision FROM financial_input_state WHERE user_id=? FOR UPDATE",
@@ -166,12 +171,14 @@ public class HousingService {
         if (locked == null || locked != expectedRevision || currentAddress == null || currentAddress != addressRevision) {
             throw ApiException.conflict("REVISION_CONFLICT", "Your details changed while the document was checked. Reload and try again.");
         }
+
         Integer financialRevision = outcome.verified()
                 ? financialInputs.applyVerifiedHousing(userId, expectedRevision, claimed) : null;
         List<String> checks = new ArrayList<>(List.of("PNG or JPEG file signature validated; temporary copy removed after processing",
                 outcome.finding()));
         checks.add(outcome.verified() ? "Housing situation changed to " + SITUATION_LABEL.get(claimed) : "Housing situation not changed");
         checks.add("An automatic document check is not proof of authenticity");
+
         boolean sample = SAMPLE_DOCUMENTS.containsKey(digest);
         String scenario = sample ? SAMPLE_DOCUMENTS.get(digest) : "user-upload";
         String dataSource = sample ? "SYNTHETIC" : "USER_UPLOAD";
@@ -189,11 +196,13 @@ public class HousingService {
                 json(checks), evidence, dataSource);
     }
 
+    /** Parse a stored JSON array of check texts. */
     private List<String> readChecks(String value) {
         try { return List.of(mapper.readValue(value, String[].class)); }
         catch (JsonProcessingException e) { throw new IllegalStateException(e); }
     }
 
+    /** Serialize a value to JSON for a jsonb column. */
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); }
         catch (JsonProcessingException e) { throw new IllegalStateException(e); }

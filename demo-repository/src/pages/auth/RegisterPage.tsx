@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { AuthForm, Field } from './AuthForm';
 
+// Customer sign-up form; signs in right after a successful registration.
 const RegisterPage = () => {
   const { register, login } = useAuth();
   const navigate = useNavigate();
@@ -17,6 +18,7 @@ const RegisterPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Register, sign in and redirect; field errors from the server are shown next to the inputs.
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);

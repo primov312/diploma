@@ -10,10 +10,12 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import import_budapest_location_prices as location
 import import_monthly_living_costs as monthly
 
+# The committed monthly living-costs snapshot used as test input.
 ROOT=Path(__file__).resolve().parents[2]
 SNAPSHOT=ROOT/'scripts/data/budapest-monthly-living-costs-2026-10-03.json'
 
 
+# Calculation and parser tests that need no database.
 class MonthlyTests(unittest.TestCase):
     def setUp(self): self.snapshot=monthly.load(SNAPSHOT)
 
@@ -22,12 +24,15 @@ class MonthlyTests(unittest.TestCase):
         self.assertEqual(len(result['rows']),23)
         self.assertEqual(len(self.snapshot['postal']['mappings']),161)
         self.assertEqual(len(self.snapshot['groceries']),12)
+
         district_v=next(r for r in result['rows'] if r['districtId']=='budapest-v')
         self.assertEqual(district_v['monthlyRent'],Decimal('350000.00'))
         base=sum(Decimal(g['packagePrice'])/Decimal(g['packageQuantity'])*Decimal(monthly.DEFAULTS['groceryQuantities'][g['id']]) for g in self.snapshot['groceries'])
         self.assertEqual(result['groceryBaseline'].quantize(Decimal('.01')),base.quantize(Decimal('.01')))
+
         mean=sum(Decimal(d['rentPerM2']) for d in self.snapshot['housing']['districts'])/23
         self.assertEqual(district_v['monthlyGroceries'],(base*7000/mean).quantize(Decimal('.01'),rounding=ROUND_HALF_UP))
+
         mappings={m['postalCode']:m['districtId'] for m in self.snapshot['postal']['mappings']}
         self.assertEqual([mappings[k] for k in ['1021','1051','1239']],['budapest-ii','budapest-v','budapest-xxiii'])
         self.assertNotIn('1007',mappings)
@@ -49,6 +54,7 @@ class MonthlyTests(unittest.TestCase):
             self.assertEqual(monthly.parse_product(html,p),expected)
             for message in ['Clubcard ár','Ez a termék jelenleg nem elérhető']:
                 with self.assertRaises(location.PricingError): monthly.parse_product(html.replace('123 Ft',message+' 123 Ft'),p)
+
         potato=monthly.PRODUCTS[6]
         with self.assertRaises(location.PricingError): monthly.parse_product('<h1>Changed potatoes</h1><p>716 Ft</p>',potato)
 
@@ -69,7 +75,9 @@ class MonthlyTests(unittest.TestCase):
 
 
 @unittest.skipUnless(os.environ.get('LOCATION_PRICING_TEST_DATABASE_URL'),'Set LOCATION_PRICING_TEST_DATABASE_URL')
+# Import tests against a real PostgreSQL in a temporary schema (run only when the URL is set).
 class MonthlyPostgreSQLTests(unittest.TestCase):
+    # Create a temporary schema with minimal stand-ins for referenced tables, the pricing migrations and housing data.
     def setUp(self):
         import psycopg
         from psycopg import sql
@@ -84,6 +92,7 @@ class MonthlyPostgreSQLTests(unittest.TestCase):
         location.import_snapshot(location.load_snapshot(ROOT/'scripts/data/budapest-location-prices-2026-09-30.json'),self.connection)
         self.snapshot=monthly.load(SNAPSHOT)
 
+    # Drop the temporary schema.
     def tearDown(self):
         from psycopg import sql
         self.connection.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(self.schema)))
@@ -95,6 +104,7 @@ class MonthlyPostgreSQLTests(unittest.TestCase):
         self.assertEqual(version,monthly.import_snapshot(self.snapshot,self.connection))
         self.assertEqual(self.connection.execute('SELECT count(*) FROM monthly_living_costs').fetchone()[0],23)
         self.assertEqual(self.connection.execute('SELECT count(*) FROM postal_code_districts').fetchone()[0],161)
+
         self.snapshot['groceries'][0]['packagePrice']='320';self.snapshot['groceries'][0]['unitPrice']='320.000000'
         failed=monthly.calculate(self.snapshot)['datasetVersion']
         self.connection.execute("CREATE FUNCTION fail_monthly() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced test failure'; END $$")
@@ -105,6 +115,7 @@ class MonthlyPostgreSQLTests(unittest.TestCase):
 
     def test_housing_version_values_must_match_and_incomplete_activation_fails(self):
         import psycopg
+
         self.snapshot['housing']['districts'][0]['rentPerM2']='1000'
         with self.assertRaises(location.PricingError):monthly.import_snapshot(self.snapshot,self.connection)
         with self.assertRaises(psycopg.Error):

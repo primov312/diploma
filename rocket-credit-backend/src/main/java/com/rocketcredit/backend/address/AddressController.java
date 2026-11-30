@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+/** REST endpoints for the customer's address, local cost data and address document checks. */
 @RestController
 public class AddressController {
     private final AddressService addresses;
@@ -25,28 +26,33 @@ public class AddressController {
         this.addresses = addresses;
     }
 
+    /** The signed-in customer's current address. */
     @GetMapping("/api/me/address")
     public AddressDtos.Current current(@AuthenticationPrincipal AuthenticatedUser user) {
         return addresses.current(user.getId());
     }
 
+    /** Save a new address revision; this starts a new affordability calculation. */
     @PutMapping("/api/me/address")
     public AddressDtos.SaveResult save(@AuthenticationPrincipal AuthenticatedUser user,
                                        @Valid @RequestBody AddressDtos.SaveRequest request) {
         return addresses.save(user.getId(), request);
     }
 
+    /** Synthetic local cost figures for every demo district. */
     @GetMapping("/api/local-costs")
     public List<AddressDtos.District> districts() {
         return addresses.districts();
     }
 
+    /** Ask the analysis service to extract local costs for one demo district. */
     @PostMapping("/api/me/local-costs/research")
     public JsonNode researchCosts(@AuthenticationPrincipal AuthenticatedUser user,
                                   @RequestParam String districtId) {
         return addresses.researchLocalCosts(districtId);
     }
 
+    /** Check an uploaded address document against the saved address. */
     @PostMapping(value = "/api/me/address/verifications", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public AddressDtos.Verification verifyUpload(@AuthenticationPrincipal AuthenticatedUser user,

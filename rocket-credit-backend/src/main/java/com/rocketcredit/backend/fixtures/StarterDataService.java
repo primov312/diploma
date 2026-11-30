@@ -42,6 +42,7 @@ public class StarterDataService {
         this.financialInputs = financialInputs;
     }
 
+    /** Create the starter profile, financial inputs and a few sample purchases for a new user. */
     @Transactional
     public void createFor(UserEntity user) {
         profiles.saveAndFlush(new DemoFinancialProfileEntity(user.getId(), INCOME, EXPENSES, OBLIGATIONS,

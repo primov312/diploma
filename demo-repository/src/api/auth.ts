@@ -4,6 +4,7 @@ import { api } from './client';
 /** The three kinds of users. The server decides the role; the client only uses it to choose screens. */
 export type Role = 'CUSTOMER' | 'SELLER' | 'ADMIN';
 
+// The signed-in user as returned by /api/me.
 export type User = {
   id: number;
   email: string;
@@ -15,6 +16,7 @@ export type User = {
   partnerName?: string;
 };
 
+// Session endpoints: current user, register, login and logout.
 export const authApi = {
   me: () => api<User>('/api/me'),
   register: (email: string, password: string, displayName: string) =>

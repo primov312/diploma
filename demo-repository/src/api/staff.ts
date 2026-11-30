@@ -42,6 +42,7 @@ export type SellerCatalogue = {
 };
 export type ProductForm = { name: string; description: string; category: string; imagePath: string; price: number };
 
+// Build "?key=value" from the non-empty parameters.
 const query = (params: Record<string, string | number | undefined>) => {
   const q = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== '') q.set(key, String(value)); });
@@ -49,6 +50,7 @@ const query = (params: Record<string, string | number | undefined>) => {
   return text ? `?${text}` : '';
 };
 
+// Seller endpoints: overview, financed orders and own product catalogue.
 export const sellerApi = {
   overview: () => api<SellerOverview>('/api/seller/overview'),
   orders: (params: { status?: string; from?: string; to?: string; page?: number; size?: number }) =>
@@ -97,6 +99,7 @@ export type AuditEvent = {
   targetType: string; targetId: string | null; details: Record<string, unknown>; createdAt: string;
 };
 
+// Administrator endpoints: users, human reviews, partners and the audit log.
 export const adminApi = {
   overview: () => api<AdminOverview>('/api/admin/overview'),
   users: (params: { role?: string; q?: string; page?: number; size?: number }) => api<Page<AdminUser>>(`/api/admin/users${query(params)}`),

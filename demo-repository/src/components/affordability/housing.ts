@@ -4,6 +4,7 @@ import ownerSample from '../../assets/sample-housing-owner.png';
 import familySample from '../../assets/sample-housing-family.png';
 import otherSample from '../../assets/sample-housing-other.png';
 
+// Display name of each housing situation.
 export const HOUSING_LABELS: Record<HousingSituation, string> = {
   RENTING: 'Renting', OWNER: 'Owner', FAMILY: 'Living with family', OTHER: 'Other',
 };

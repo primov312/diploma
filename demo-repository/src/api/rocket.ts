@@ -2,15 +2,18 @@ import { api, apiMultipart } from './client';
 import type { MonthlyCostDraft, MonthlyLivingCosts, PostalCodeDistrict } from './types';
 import type { ConsentPurpose, ConsentView, Address, AddressSaveRequest, CatalogItem, AddressSaveResult, AddressVerification, AffordabilityEstimate, AffordabilityHistoryPoint, AnalysisJob, Application, DemoSignalReport, DemoSignalRun, DemoSignalSettings, DistrictCost, SocialConnection, FinancialInputs, FinancialProfile, HousingSituation, HousingState, HousingVerification, LocalCostExtraction, Partner, PartnerDetail, RecalculationAccepted, SubmitApplication, Transaction } from './types';
 
+// Partner stores and their product lists.
 export const partnersApi = {
   list: () => api<Partner[]>('/api/partners'),
   get: (slug: string) => api<PartnerDetail>(`/api/partners/${encodeURIComponent(slug)}`),
 };
 
+// Marketplace catalog across all sellers.
 export const catalogApi = {
   list: () => api<CatalogItem[]>('/api/catalog'),
 };
 
+// The signed-in customer's own data: finances, address, housing, living costs and demo signals.
 export const meApi = {
   profile: () => api<FinancialProfile>('/api/me/profile'),
   financialInputs: () => api<FinancialInputs>('/api/me/financial-inputs'),
@@ -45,16 +48,19 @@ export const meApi = {
     api<DemoSignalReport[]>(`/api/me/demo-signals/reports?kind=${kind}`),
 };
 
+// Read and change the customer's consents.
 export const consentsApi = {
   get: () => api<ConsentView>('/api/me/consents'),
   set: (purpose: ConsentPurpose, granted: boolean) => api<ConsentView>(`/api/me/consents/${purpose}`, { method: 'PUT', body: { granted } }),
 };
 
+// The customer's past purchases, optionally for one partner.
 export const transactionsApi = {
   list: (partnerSlug?: string) =>
     api<Transaction[]>(partnerSlug ? `/api/transactions?partner=${encodeURIComponent(partnerSlug)}` : '/api/transactions'),
 };
 
+// Credit applications: list, detail and submit.
 export const applicationsApi = {
   list: () => api<Application[]>('/api/applications'),
   get: (id: number | string) => api<Application>(`/api/applications/${id}`),

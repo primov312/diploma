@@ -24,6 +24,7 @@ public class DbHistoryFeatureProvider implements FeatureProviders.HistoryFeature
         this.transactions = transactions;
     }
 
+    /** Partner-history features for the application's partner as of the observation date. */
     @Override
     @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
     public FeatureBundle.History history(FeatureProviders.Context ctx) {
@@ -56,6 +57,7 @@ public class DbHistoryFeatureProvider implements FeatureProviders.HistoryFeature
                 (int) recentAll.stream().filter(t -> t.getStatus() == TransactionEntity.Status.COMPLETED).count());
     }
 
+    /** Round to four decimals. */
     private static double round4(double v) {
         return Math.round(v * 10_000d) / 10_000d;
     }

@@ -6,6 +6,7 @@ import java.math.*;
 import java.time.*;
 import org.junit.jupiter.api.Test;
 
+/** Repayment schedules: annuity amounts, dates and limits. */
 class RepaymentCalculatorTest {
     private final RepaymentCalculator pricing=new RepaymentCalculator(new BigDecimal("0.12"));
     @Test void boundariesDatesAndPrincipalAreExact() {

@@ -21,9 +21,11 @@ public class MonthlyCostResolver {
     public static final BigDecimal HUF_PER_USD = new BigDecimal("360");
     private static final MathContext PRECISION = new MathContext(40, RoundingMode.HALF_UP);
     private static final BigDecimal MAX = new BigDecimal("9999999999.99");
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final LocationPricingService locationPrices;
+
     public static final String METHOD_VERSION = "automatic-living-costs-v1";
     // Explicit demo frequencies, not researched consumption averages.
     private static final Map<String,Integer> MONTHLY_VISITS = Map.of("GYM",4,"CAFE",8,"STARBUCKS",4);
@@ -34,21 +36,27 @@ public class MonthlyCostResolver {
         this.locationPrices = locationPrices;
     }
 
+    /** One imported monthly living-cost dataset and its full snapshot. */
     public record Dataset(String version, JsonNode snapshot) {}
+    /** The customer's household profile used for the cost estimate. */
     public record Profile(int revision, String datasetVersion, BigDecimal apartmentSize, int rentSharers,
                           JsonNode groceryQuantities, BigDecimal otherSpending, String source) {}
+    /** USD reference amounts that may be used by the affordability calculation. */
     public record References(BigDecimal rent, BigDecimal groceries, BigDecimal other, boolean eligible, JsonNode context) {}
 
+    /** The dataset currently marked active, or null when none is imported. */
     public Dataset activeDataset() {
         return jdbc.query("SELECT dataset_version,snapshot::text FROM monthly_living_cost_datasets WHERE active",
                 rs -> rs.next() ? new Dataset(rs.getString(1), read(rs.getString(2))) : null);
     }
 
+    /** A dataset by version, or null. */
     public Dataset dataset(String version) {
         return jdbc.query("SELECT dataset_version,snapshot::text FROM monthly_living_cost_datasets WHERE dataset_version=?",
                 rs -> rs.next() ? new Dataset(rs.getString(1), read(rs.getString(2))) : null, version);
     }
 
+    /** Resolve a postal code to its district in the active dataset. */
     public ObjectNode postalCode(String code) {
         if (code == null || !code.matches("[0-9]{4}")) {
             throw ApiException.badRequest("INVALID_POSTAL_CODE", "Enter a four-digit Budapest postal code.");
@@ -60,6 +68,7 @@ public class MonthlyCostResolver {
         return mapping;
     }
 
+    /** Find the postal code in a dataset's postcode mapping; null when not listed. */
     private ObjectNode mapping(Dataset dataset, String code) {
         return jdbc.query("""
                 SELECT p.district_id,d.display_name,p.source_url,p.retrieved_at::text
@@ -75,6 +84,7 @@ public class MonthlyCostResolver {
         }, dataset.version(), code);
     }
 
+    /** The customer's saved household profile, or null. */
     public Profile savedProfile(long userId) {
         return jdbc.query("""
                 SELECT revision,dataset_version,apartment_size,rent_sharers,grocery_quantities::text,other_spending,source
@@ -83,6 +93,7 @@ public class MonthlyCostResolver {
                 read(rs.getString(5)), rs.getBigDecimal(6), rs.getString(7)) : null, userId);
     }
 
+    /** The default household profile of a dataset. */
     public Profile defaults(Dataset dataset) {
         JsonNode defaults = dataset.snapshot().path("defaults");
         return new Profile(0, dataset.version(), new BigDecimal(defaults.path("apartmentSize").asText()),
@@ -90,6 +101,7 @@ public class MonthlyCostResolver {
                 new BigDecimal(defaults.path("otherSpending").asText()), "DEMO_DEFAULT");
     }
 
+    /** Validate a household profile sent by the client; grocery quantities and other spending are fixed. */
     public Profile validateProfile(JsonNode body, Dataset dataset, int revision) {
         try {
             BigDecimal area = amount(body.get("apartmentSize"), "Apartment size", true, new BigDecimal("1000"));
@@ -120,6 +132,7 @@ public class MonthlyCostResolver {
         }
     }
 
+    /** Parse a non-negative amount with at most two decimals and an upper limit. */
     private BigDecimal amount(JsonNode node, String label, boolean positive, BigDecimal max) {
         if (node == null || (!node.isNumber() && !node.isTextual()) || !node.asText().matches("[0-9]+(?:\\.[0-9]{1,2})?")) {
             throw ApiException.badRequest("INVALID_PROFILE", label + " must be a number with at most two decimals.");
@@ -131,6 +144,7 @@ public class MonthlyCostResolver {
         return value;
     }
 
+    /** JSON form of a profile. */
     public ObjectNode profileJson(Profile profile) {
         ObjectNode value = mapper.createObjectNode();
         value.put("revision", profile.revision()).put("datasetVersion", profile.datasetVersion())
@@ -140,6 +154,7 @@ public class MonthlyCostResolver {
         return value;
     }
 
+    /** Store a new profile revision. */
     public void insertProfile(long userId, Profile profile) {
         jdbc.update("""
                 INSERT INTO user_living_cost_profiles(user_id,revision,dataset_version,apartment_size,rent_sharers,
@@ -148,6 +163,7 @@ public class MonthlyCostResolver {
                 profile.groceryQuantities().toString(), profile.otherSpending(), profile.source());
     }
 
+    /** Create the default profile the first time it is needed. */
     public void ensureDefaultProfile(long userId) {
         if (savedProfile(userId) != null) return;
         Dataset active = activeDataset();
@@ -163,6 +179,7 @@ public class MonthlyCostResolver {
     public ObjectNode quote(long userId, String postcodeOverride, JsonNode draft, boolean refresh) {
         Profile profile = savedProfile(userId);
         Dataset selected = profile == null || refresh ? activeDataset() : dataset(profile.datasetVersion());
+
         ObjectNode result = mapper.createObjectNode();
         result.put("available", false).put("currency", "HUF").put("hufPerUsd", HUF_PER_USD).put("eligible", false);
         BigDecimal suppliedFloor=jdbc.query("SELECT COALESCE(r.legacy_living_expenses,p.monthly_expenses) FROM demo_financial_profiles p LEFT JOIN financial_input_state s ON s.user_id=p.user_id LEFT JOIN financial_input_revisions r ON r.user_id=s.user_id AND r.revision=s.current_revision WHERE p.user_id=?",rs->rs.next()?rs.getBigDecimal(1):null,userId);
@@ -174,11 +191,13 @@ public class MonthlyCostResolver {
                 selected.snapshot().path("defaults").path("groceryQuantities"), BigDecimal.ZERO, profile.source());
         profile = new Profile(profile.revision(), selected.version(), profile.apartmentSize(), profile.rentSharers(),
                 selected.snapshot().path("defaults").path("groceryQuantities"), BigDecimal.ZERO, profile.source());
+
         result.put("methodVersion", METHOD_VERSION);
         result.set("profile", profileJson(profile));
         result.set("groceries", selected.snapshot().path("groceries"));
         result.set("housing", selected.snapshot().path("housing"));
         result.put("datasetVersion", selected.version()).put("housingDatasetVersion", selected.snapshot().path("housingDatasetVersion").asText());
+        // The saved address and its latest verification status.
         List<ObjectNode> addresses = jdbc.query("""
                 SELECT a.revision,a.district_id,a.postal_code,COALESCE(v.status,'UNVERIFIED') AS status
                 FROM user_address_state s JOIN user_address_revisions a ON a.user_id=s.user_id AND a.revision=s.current_revision
@@ -188,10 +207,12 @@ public class MonthlyCostResolver {
                 .put("postalCode", rs.getString(3)).put("status", rs.getString(4)), userId);
         ObjectNode address = addresses.isEmpty() ? null : addresses.getFirst();
         String code = postcodeOverride != null ? postcodeOverride : address == null ? null : address.path("postalCode").asText();
+
         if (code == null || code.isBlank()) return result.put("unavailableReason", "NO_ADDRESS");
         ObjectNode resolved = mapping(selected, code);
         if (resolved == null) return result.put("unavailableReason", "UNSUPPORTED_POSTAL_CODE");
         result.set("district", resolved);
+        // Rent from the district's price per m², shared between the people in the household.
         var districtRows=jdbc.query("SELECT district_id,rent_per_m2 FROM location_district_prices WHERE dataset_version=?",
                 (rs,n)->new DistrictRent(rs.getString(1),rs.getBigDecimal(2)),selected.snapshot().path("housingDatasetVersion").asText());
         if(districtRows.size()!=23) return result.put("unavailableReason","MISSING_DISTRICT_PRICE");
@@ -207,6 +228,7 @@ public class MonthlyCostResolver {
         BigDecimal groceries=jdbc.query("SELECT monthly_groceries FROM monthly_living_costs WHERE dataset_version=? AND district_id=?",
                 rs->rs.next()?rs.getBigDecimal(1):null, selected.version(),resolved.path("districtId").asText());
         if(groceries==null) return result.put("unavailableReason","MISSING_DISTRICT_PRICE");
+        // Other spending comes from the venue activity forecast.
         ObjectNode activity = activityForecast(userId, selected, resolved.path("districtId").asText());
         result.set("activityForecast", activity);
         if (!activity.path("available").asBoolean()) return result.put("unavailableReason", "NO_VENUE_DATASET");
@@ -215,10 +237,12 @@ public class MonthlyCostResolver {
                 SELECT r.housing_situation FROM financial_input_state s JOIN financial_input_revisions r
                 ON r.user_id=s.user_id AND r.revision=s.current_revision WHERE s.user_id=?
                 """, rs -> rs.next() ? rs.getString(1) : "OTHER", userId);
+
         boolean renting = "RENTING".equals(housingSituation);
         boolean matches = address != null && code.equals(address.path("postalCode").asText())
                 && resolved.path("districtId").asText().equals(address.path("districtId").asText());
         boolean eligible = matches && "VERIFIED_DEMO".equals(address.path("status").asText()) && draft == null && postcodeOverride == null;
+
         BigDecimal total = money((renting ? rent : BigDecimal.ZERO).add(groceries).add(other));
         if (total.compareTo(MAX) > 0) throw ApiException.badRequest("INVALID_PROFILE", "Monthly reference total is too large.");
         result.put("available", true).put("eligible", eligible).put("rentApplies", renting)
@@ -234,9 +258,11 @@ public class MonthlyCostResolver {
     private ObjectNode activityForecast(long userId, Dataset dataset, String districtId) {
         ObjectNode result = mapper.createObjectNode().put("available", false).put("dataSource", "SYNTHETIC_DEMO_FORECAST")
                 .put("forecastDays",30).put("minimumObservationDays",7).put("minimumPricedVisits",3);
+
         var benchmarks = locationPrices.dataset(dataset.snapshot().path("housingDatasetVersion").asText());
         if (benchmarks == null) return result.put("reason","NO_VENUE_DATASET");
         result.put("baselineDatasetVersion",benchmarks.version());
+        // The latest enabled location report, and how many days it covers.
         List<ObjectNode> rows = jdbc.query("""
                 SELECT r.id,r.report::text FROM demo_signal_reports r JOIN demo_signal_settings s USING(user_id)
                 WHERE r.user_id=? AND r.kind='LOCATION' AND s.location_enabled
@@ -255,6 +281,7 @@ public class MonthlyCostResolver {
                 if(duration>0 && duration<=366) days=(int)duration;
             } catch (RuntimeException ignored) { }
         }
+        // Collect priced visits per category; each visit counts once.
         Map<String,BigDecimal> sums=new java.util.HashMap<>();
         Map<String,Integer> counts=new java.util.HashMap<>();
         java.util.Set<String> seen=new java.util.HashSet<>();
@@ -272,10 +299,12 @@ public class MonthlyCostResolver {
                 sums.merge(category,price,BigDecimal::add); counts.merge(category,1,Integer::sum); paidVisits++;
             }
         }
+
         boolean enough=days>=7 && paidVisits>=3 && report!=null && report.path("pricing").path("available").asBoolean();
         result.put("observationDays",days).put("pricedVisits",paidVisits).put("historySufficient",enough)
                 .put("method", enough?"MEAN_OF_BASELINE_AND_HISTORY":"BENCHMARK_FALLBACK")
                 .put("reason", enough?"SUFFICIENT_HISTORY":report==null?"NO_ENABLED_HISTORY":"INSUFFICIENT_HISTORY");
+        // Forecast per category: the benchmark alone, or the mean of benchmark and observed history.
         var items=result.putArray("items");
         BigDecimal baselineTotal=BigDecimal.ZERO, forecastTotal=BigDecimal.ZERO;
         for(String category:List.of("GYM","CAFE","STARBUCKS","LIBRARY")) {
@@ -301,6 +330,7 @@ public class MonthlyCostResolver {
         return result;
     }
 
+    /** Capture the current cost context for an affordability job, with USD amounts. */
     public ObjectNode capture(long userId) {
         ensureDefaultProfile(userId);
         ObjectNode context = quote(userId, null, null, false);
@@ -314,6 +344,7 @@ public class MonthlyCostResolver {
         return context;
     }
 
+    /** The reference amounts from a captured context; null values when it is not eligible. */
     public References references(JsonNode context) {
         boolean eligible = context != null && context.path("available").asBoolean() && context.path("eligible").asBoolean();
         return new References(eligible ? context.path("rentUsd").decimalValue() : null,
@@ -321,6 +352,7 @@ public class MonthlyCostResolver {
                 eligible ? context.path("otherUsd").decimalValue() : null, eligible, context);
     }
 
+    /** The context stored with a given job generation. */
     public JsonNode currentContext(long userId, long generation) {
         JsonNode context = jdbc.query("SELECT local_cost_context::text FROM affordability_jobs WHERE user_id=? AND generation=?",
                 rs -> rs.next() && rs.getString(1) != null ? read(rs.getString(1)) : null, userId, generation);
@@ -328,13 +360,16 @@ public class MonthlyCostResolver {
         return context == null ? mapper.createObjectNode().put("available", false).put("eligible", false) : context;
     }
 
+    /** Parse JSON text. */
     public JsonNode read(String text) {
         try { return mapper.readTree(text); }
         catch (Exception e) { throw new IllegalStateException("Invalid saved monthly cost data", e); }
     }
 
+    /** Rent per m² of one district. */
     private record DistrictRent(String id,BigDecimal rent) {}
 
+    /** Round to cents; convert HUF to USD. */
     private static BigDecimal money(BigDecimal value) { return value.setScale(2, RoundingMode.HALF_UP); }
     private static BigDecimal usd(BigDecimal value) { return value.divide(HUF_PER_USD, 2, RoundingMode.HALF_UP); }
 }

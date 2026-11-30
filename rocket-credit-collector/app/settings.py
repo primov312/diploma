@@ -24,5 +24,6 @@ class Settings(BaseSettings):
     max_posts: int = 40
     max_text_chars: int = 2000
 
+    # The allow-list as a set of lower-case host names.
     def allowed_host_set(self) -> frozenset[str]:
         return frozenset(h.strip().lower() for h in self.allowed_hosts.split(",") if h.strip())

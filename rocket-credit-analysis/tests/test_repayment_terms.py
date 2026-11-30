@@ -10,6 +10,7 @@ from app.rules.combiner import combine
 from app.policy import load_policy
 
 
+# Build repayment terms (monthly, 6 installments, 12% a year by default).
 def terms(unit="MONTH", count=6, rate="0.12"):
     return RepaymentTerms(termUnit=unit, installmentCount=count, annualRate=rate, pricingVersion="annuity-v1")
 
@@ -43,6 +44,7 @@ def test_term_scoring_preserves_legacy_and_accounts_for_debt():
     monthly = calculate_affordability(inputs, "rules-v4", terms(count=6))
     weekly = calculate_affordability(inputs, "rules-v4", terms("WEEK", 3))
     indebted = calculate_affordability(inputs.model_copy(update={"monthlyObligations": Decimal("500")}), "rules-v4", terms(count=6))
+
     assert legacy.baseAmount > monthly.baseAmount > weekly.baseAmount
     assert monthly.baseAmount > indebted.baseAmount
     assert monthly.formulaVersion.endswith("credit-v1")

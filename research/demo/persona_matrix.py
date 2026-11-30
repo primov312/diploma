@@ -27,15 +27,18 @@ CASES = [
 ]
 
 
+# Minimal HTTP client that keeps the session cookie and sends the CSRF token like the browser.
 class Client:
     def __init__(self):
         self.jar = http.cookiejar.CookieJar()
         self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
 
+    # Fetch a fresh CSRF token from the API.
     def csrf(self) -> str:
         self.call("GET", "/api/csrf")
         return next(c.value for c in self.jar if c.name == "XSRF-TOKEN")
 
+    # Send one JSON request; returns (status, parsed body).
     def call(self, method: str, path: str, body=None, key: str | None = None):
         headers = {"Accept": "application/json"}
         data = None
@@ -46,6 +49,7 @@ class Client:
             headers["X-XSRF-TOKEN"] = self.csrf()
         if key:
             headers["Idempotency-Key"] = key
+
         request = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
         try:
             with self.http.open(request) as response:
@@ -55,6 +59,7 @@ class Client:
             return error.code, json.loads(error.read() or b"{}")
 
 
+# Log in as each persona, ask for a quote, submit the application and print one table row.
 def main():
     print("| Persona | Seller | Amount | AI | Decision | Score | Possible amount | Reasons | AI status |")
     print("| --- | --- | ---: | --- | --- | ---: | ---: | --- | --- |")
@@ -62,11 +67,13 @@ def main():
         client = Client()
         status, _ = client.call("POST", "/api/auth/login", {"email": f"{persona}@demo.rocket.local", "password": PASSWORD})
         assert status == 200, f"login failed for {persona}: {status}"
+
         status, quote = client.call("POST", "/api/credit-quotes", {"partnerSlug": partner, "requestedAmount": usd,
                                                                     "termUnit": "MONTH", "installmentCount": count})
         if status != 200:
             print(f"| {persona} | {partner} | {usd * 360:,} HUF | {'yes' if ai else 'no'} | quote refused: {quote.get('error')} | | | | |")
             continue
+
         status, app = client.call("POST", "/api/applications", {"partnerSlug": partner, "requestedAmount": usd,
                                                                "quoteId": quote["id"], "useAi": ai}, key=f"matrix-{persona}-{n}-{quote['id']}")
         assert status in (200, 201), (status, app)

@@ -20,15 +20,18 @@ export function HousingSituationPanel({ addressSaved, refreshKey, onUpdated }: {
   const [current, setCurrent] = useState<HousingState | null>(null);
   const required = HOUSING_DOCUMENTS[choice];
 
+  // Remember the last loaded state; a new situation needs a new file.
   useEffect(() => { if (state.status === 'ready') setCurrent(state.data); }, [state.status, state.data]);
   useEffect(() => { setFile(null); }, [choice]);
 
+  // Open the form with the current situation selected.
   const startEditing = () => {
     if (!current) return;
     setChoice(current.housingSituation === 'RENTING' ? 'OWNER' : 'RENTING');
     setFile(null); setError(''); setResult(null); setEditing(true);
   };
 
+  // Upload the document and ask the backend to change the housing situation.
   const check = async (evidence: File | null) => {
     if (!current) return;
     if (!evidence) { setError('Choose a document image first.'); return; }
@@ -48,6 +51,7 @@ export function HousingSituationPanel({ addressSaved, refreshKey, onUpdated }: {
     } finally { setChecking(false); }
   };
 
+  // Use the synthetic sample document for the chosen situation.
   const useSample = () => void fetch(required.sample).then(response => response.blob())
     .then(blob => check(new File([blob], `synthetic-${choice.toLowerCase()}-document.png`, { type: 'image/png' })));
 

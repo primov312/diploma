@@ -17,6 +17,7 @@ from typing import Dict, List, Optional
 from app.models import ScoreRequest
 
 
+# Coefficients and standardisation stats loaded from the trained model artifact.
 @dataclass(frozen=True)
 class Model:
     version: str
@@ -27,6 +28,7 @@ class Model:
     intercept: float
 
 
+# One scored request: overall risk plus each feature's contribution to it.
 @dataclass(frozen=True)
 class AiPrediction:
     risk: float                       # P(synthetic default), 0..1
@@ -34,10 +36,12 @@ class AiPrediction:
     contributions: Dict[str, float]   # feature -> log-odds contribution (positive = riskier)
 
 
+# Load the model JSON; returns None when no artifact has been trained yet.
 def load_model(path: str | Path) -> Optional[Model]:
     p = Path(path)
     if not p.exists():
         return None
+
     raw = json.loads(p.read_text(encoding="utf-8"))
     n = len(raw["features"])
     if not (len(raw["mean"]) == len(raw["std"]) == len(raw["coef"]) == n):
@@ -51,10 +55,12 @@ def featurize(req: ScoreRequest) -> Dict[str, float]:
     p, h, f = req.profile, req.history, req.finance
     if p is None or h is None or f is None:
         raise ValueError("AI needs profile, history and finance sections")
+
     income = float(f.monthlyIncome)
     disposable = income - float(f.monthlyExpenses) - float(f.monthlyObligations)
     ratio = disposable / income if income > 0 else -1.0
     util = float(req.requestedAmount) / max(1.0, disposable * 3.0)
+
     return {
         "accountAgeMonths": float(p.accountAgeMonths),
         "profileComplete": 1.0 if p.profileComplete else 0.0,
@@ -71,6 +77,7 @@ def featurize(req: ScoreRequest) -> Dict[str, float]:
     }
 
 
+# Score a request: standardise each feature, sum the log-odds terms, apply the sigmoid.
 def predict(model: Model, req: ScoreRequest) -> AiPrediction:
     x = featurize(req)
     z = model.intercept
@@ -79,5 +86,6 @@ def predict(model: Model, req: ScoreRequest) -> AiPrediction:
         term = w * (x[name] - mu) / (sd if sd else 1.0)
         contributions[name] = round(term, 4)
         z += term
+
     risk = 1.0 / (1.0 + math.exp(-z))
     return AiPrediction(risk=round(risk, 4), model_version=model.version, contributions=contributions)

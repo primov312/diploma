@@ -29,10 +29,12 @@ import pathlib
 import random
 
 
+# Logistic function.
 def sigmoid(x: float) -> float:
     return 1.0 / (1.0 + math.exp(-x))
 
 
+# Draw one synthetic customer from one of three segments (established, average, new).
 def make_customer(rng: random.Random, cid: int) -> dict:
     segment = rng.random()
     if segment < 0.35:      # established
@@ -48,6 +50,7 @@ def make_customer(rng: random.Random, cid: int) -> dict:
         orders = rng.randint(0, 3); ontime = min(1.0, max(0.0, rng.gauss(0.7, 0.25))) if orders else 0.0
         refund = max(0.0, rng.gauss(0.12, 0.12)) if orders else 0.0
         tenure = rng.randint(0, 4); income = rng.uniform(1200, 3200)
+
     expenses = income * rng.uniform(0.55, 0.95)
     obligations = income * rng.uniform(0.0, 0.2)
     aov = max(5.0, rng.lognormvariate(4.2, 0.7))
@@ -61,6 +64,7 @@ def make_customer(rng: random.Random, cid: int) -> dict:
     }
 
 
+# Default label for one application, drawn from the hand-written latent-risk model.
 def label(rng: random.Random, c: dict, requested: float) -> tuple[int, float]:
     disposable = c["monthlyIncome"] - c["monthlyExpenses"] - c["monthlyObligations"]
     util = requested / max(1.0, disposable * 3.0)
@@ -69,10 +73,12 @@ def label(rng: random.Random, c: dict, requested: float) -> tuple[int, float]:
               - 0.5 * c["profileComplete"] - 0.3 * c["emailVerified"]
               + 1.4 * min(3.0, util) + 1.2 * (1.0 if disposable <= 0 else 0.0)
               + 0.4 * math.sqrt(requested / 1000.0) + rng.gauss(0.0, 0.7))
+
     p = sigmoid(latent)
     return (1 if rng.random() < p else 0), p
 
 
+# Generate customers and applications, then split them by customer into train.csv and test.csv.
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--customers", type=int, default=4000)
@@ -80,6 +86,7 @@ def main() -> None:
     ap.add_argument("--out", default=str(pathlib.Path(__file__).parent / "data"))
     args = ap.parse_args()
 
+    # Each customer applies 1–3 times with different amounts.
     rng = random.Random(args.seed)
     out = pathlib.Path(args.out); out.mkdir(parents=True, exist_ok=True)
     rows = []

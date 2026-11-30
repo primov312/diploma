@@ -11,6 +11,7 @@ const DEMO_PASSWORD = 'rocket-demo-123';
 const DEMO_ACCOUNTS = [['Avery · approved', 'avery@demo.rocket.local'], ['Riley · review', 'riley@demo.rocket.local'], ['Drew · rejected', 'drew@demo.rocket.local'], ['Casey · no budget', 'casey@demo.rocket.local']];
 const STAFF_ACCOUNTS = [['Netflix seller', 'netflix@demo.rocket.local'], ['Zara seller', 'zara@demo.rocket.local'], ['Amazon seller', 'amazon@demo.rocket.local'], ['Administrator', 'admin@demo.rocket.local']];
 
+// Sign-in form with one-click demo accounts; afterwards goes to the remembered page or the role's start page.
 const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ const LoginPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Sign in and redirect.
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);

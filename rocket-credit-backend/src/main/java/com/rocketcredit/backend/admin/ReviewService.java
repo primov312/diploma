@@ -58,6 +58,7 @@ public class ReviewService {
         this.audit = audit;
     }
 
+    /** Paged list of OPEN or DECIDED reviews. */
     @Transactional(readOnly = true)
     public AdminDtos.Page<AdminDtos.ReviewItem> list(String state, int page, int size) {
         Paging.check(page, size);
@@ -80,6 +81,7 @@ public class ReviewService {
         return new AdminDtos.Page<>(items, page, size, total);
     }
 
+    /** One REVIEW application with its automated result and any human decision. */
     @Transactional(readOnly = true)
     public AdminDtos.ReviewDetail get(long applicationId) {
         var a = application(applicationId, false);
@@ -104,6 +106,7 @@ public class ReviewService {
                 (OffsetDateTime) a.get("created_at"), plan, decision, accepted);
     }
 
+    /** Record the human decision once, after validating the outcome, note and approved amount. */
     @Transactional
     public AdminDtos.ReviewDetail decide(AuthenticatedUser admin, long applicationId, AdminDtos.DecideReview body) {
         if (!Set.of("APPROVED", "REJECTED").contains(body.outcome()))
@@ -111,10 +114,13 @@ public class ReviewService {
         String note = body.note().trim();
         if (note.length() < 10 || note.length() > 500)
             throw ApiException.badRequest("INVALID_NOTE", "Write a note of 10 to 500 characters explaining the decision.");
+
         var a = application(applicationId, true);
         Long existing = jdbc.query("SELECT id FROM application_reviews WHERE application_id = ?", (rs, n) -> rs.getLong(1), applicationId)
                 .stream().findFirst().orElse(null);
         if (existing != null) throw alreadyReviewed();
+
+        // An approval must stay within the possible and the requested amount and keep a valid schedule.
         BigDecimal approved = null;
         if ("APPROVED".equals(body.outcome())) {
             approved = body.approvedAmount();
@@ -131,12 +137,14 @@ public class ReviewService {
         } else if (body.approvedAmount() != null) {
             throw ApiException.badRequest("INVALID_APPROVED_AMOUNT", "A rejection has no approved amount.");
         }
+
         try {
             jdbc.update("INSERT INTO application_reviews(application_id, reviewer_id, outcome, approved_amount, note) VALUES (?, ?, ?, ?, ?)",
                     applicationId, admin.getId(), body.outcome(), approved, note);
         } catch (DuplicateKeyException e) {
             throw alreadyReviewed();
         }
+
         var details = new LinkedHashMap<String, Object>();
         details.put("outcome", body.outcome());
         if (approved != null) details.put("approvedAmount", approved.toPlainString());
@@ -144,6 +152,7 @@ public class ReviewService {
         return get(applicationId);
     }
 
+    /** 409 for an application that already has a human decision. */
     private static ApiException alreadyReviewed() {
         return ApiException.conflict("ALREADY_REVIEWED", "This application has already been decided.");
     }
@@ -162,6 +171,7 @@ public class ReviewService {
         return row;
     }
 
+    /** Convert a database timestamp to OffsetDateTime. */
     private static OffsetDateTime toOffset(Object value) {
         return value instanceof java.sql.Timestamp t ? t.toInstant().atOffset(java.time.ZoneOffset.UTC) : (OffsetDateTime) value;
     }
@@ -182,6 +192,7 @@ public class ReviewService {
         return out;
     }
 
+    /** Parse a JSON column into the given type. */
     private <T> T read(String json, TypeReference<T> type) {
         try { return mapper.readValue(json, type); }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }

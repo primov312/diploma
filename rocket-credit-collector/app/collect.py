@@ -21,6 +21,7 @@ from app.parser import parse_profile
 from app.settings import Settings
 
 
+# A refused or failed collection: a stable error code, a user-facing message and the HTTP status to return.
 class CollectError(Exception):
     def __init__(self, code: str, message: str, http_status: int) -> None:
         super().__init__(message)
@@ -29,6 +30,7 @@ class CollectError(Exception):
         self.http_status = http_status
 
 
+# Check the address is plain http(s), has no credentials and points at an allowed host.
 def validate_url(url: str, settings: Settings):
     try:
         parts = urlsplit(url.strip())
@@ -36,6 +38,7 @@ def validate_url(url: str, settings: Settings):
         parts.port  # raises ValueError for a malformed port
     except ValueError as exc:
         raise CollectError("INVALID_URL", "The address is not a valid web address.", 400) from exc
+
     if parts.scheme not in ("http", "https") or not host:
         raise CollectError("INVALID_URL", "Use a full http or https address.", 400)
     if parts.username or parts.password:
@@ -45,8 +48,10 @@ def validate_url(url: str, settings: Settings):
     return parts
 
 
+# Read the site's robots.txt and check that our user agent may fetch this path.
 def _robots_allows(client: httpx.Client, parts, settings: Settings) -> bool:
     robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
+
     try:
         response = client.get(robots_url)
     except httpx.HTTPError:
@@ -55,6 +60,7 @@ def _robots_allows(client: httpx.Client, parts, settings: Settings) -> bool:
         return True  # no robots.txt means no restriction
     if response.status_code != 200:
         return False
+
     parser = RobotFileParser()
     parser.parse(response.text[:20_000].splitlines())
     path = parts.path or "/"
@@ -63,6 +69,7 @@ def _robots_allows(client: httpx.Client, parts, settings: Settings) -> bool:
     return parser.can_fetch(settings.user_agent, f"{parts.scheme}://{parts.netloc}{path}")
 
 
+# Download a page as a stream and stop as soon as it grows past the size limit.
 def _read_limited(client: httpx.Client, url: str, limit: int) -> tuple[httpx.Response, bytes]:
     with client.stream("GET", url) as response:
         body = bytearray()
@@ -73,12 +80,14 @@ def _read_limited(client: httpx.Client, url: str, limit: int) -> tuple[httpx.Res
         return response, bytes(body)
 
 
+# Fetch one allowed public page and return its posts in the analysis-service format.
 def collect(url: str, settings: Settings, client: httpx.Client | None = None) -> dict:
     parts = validate_url(url, settings)
     own_client = client is None
     if client is None:
         client = httpx.Client(timeout=settings.timeout_seconds, follow_redirects=False,
                               headers={"User-Agent": settings.user_agent, "Accept": "text/html"})
+
     try:
         if not _robots_allows(client, parts, settings):
             raise CollectError("ROBOTS_DISALLOWED", "The website's robots.txt does not allow reading this page.", 403)
@@ -89,12 +98,14 @@ def collect(url: str, settings: Settings, client: httpx.Client | None = None) ->
     finally:
         if own_client:
             client.close()
+
     if 300 <= response.status_code < 400:
         raise CollectError("FETCH_FAILED", "The page redirects elsewhere; redirects are not followed.", 502)
     if response.status_code != 200:
         raise CollectError("FETCH_FAILED", f"The page answered with HTTP {response.status_code}.", 502)
     if not response.headers.get("content-type", "").lower().startswith("text/html"):
         raise CollectError("UNSUPPORTED_CONTENT", "Only HTML pages can be read.", 422)
+
     html = body.decode(response.encoding or "utf-8", errors="replace")
     posts, skipped = parse_profile(html, max_posts=settings.max_posts, max_text_chars=settings.max_text_chars)
     if not posts:

@@ -1,6 +1,7 @@
 // AI-assisted (Claude), 2026; reviewed by the author.
 import { expect, type Page } from '@playwright/test';
 
+// Password shared by all seeded demo accounts.
 export const DEMO_PASSWORD = 'rocket-demo-123';
 
 /** Screenshots for the thesis land in docs/screenshots/ when SCREENSHOTS=1. */
@@ -10,6 +11,7 @@ export const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `../docs/screenshots/${name}.png`, fullPage: true });
 };
 
+// Sign in through the login form and wait for the expected start page.
 export async function signIn(page: Page, email: string, landing: RegExp) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
@@ -18,6 +20,7 @@ export async function signIn(page: Page, email: string, landing: RegExp) {
   await expect(page).toHaveURL(landing);
 }
 
+// Sign out from the main navigation.
 export async function signOut(page: Page) {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/$/);

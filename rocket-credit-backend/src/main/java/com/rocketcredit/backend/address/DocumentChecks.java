@@ -17,6 +17,7 @@ record DocumentChecks(boolean allShown, boolean anyContradicted) {
     static final double CONTRADICT = 0.15;
     private static final Logger log = LoggerFactory.getLogger(DocumentChecks.class);
 
+    /** Combine the per-detail probabilities into "all shown" and "any contradicted". */
     static DocumentChecks of(JsonNode extraction, Collection<String> required) {
         JsonNode checks = extraction.path("fieldChecks");
         boolean shown = true, contradicted = false;
@@ -28,6 +29,7 @@ record DocumentChecks(boolean allShown, boolean anyContradicted) {
         return new DocumentChecks(shown, contradicted);
     }
 
+    /** True when the document was classified as the expected type. */
     static boolean recognized(JsonNode extraction, String documentType) {
         return extraction.path("documentType").asText("").equals(documentType) && extraction.path("confidence").asDouble(0) >= CONFIRM;
     }
@@ -49,6 +51,7 @@ record DocumentChecks(boolean allShown, boolean anyContradicted) {
         }
     }
 
+    /** True when the analysis service extracted the document. */
     static boolean extracted(JsonNode extraction) {
         return extraction != null && "EXTRACTED".equals(extraction.path("status").asText());
     }

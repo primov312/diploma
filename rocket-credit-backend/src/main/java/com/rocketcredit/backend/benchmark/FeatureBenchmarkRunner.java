@@ -67,6 +67,7 @@ public class FeatureBenchmarkRunner implements ApplicationRunner {
         this.finance = finance;
     }
 
+    /** One CSV result row. */
     record Row(String mode, int poolSize, int delayMs, int iterations, int datasetRows,
                double medianMs, double p95Ms, double meanMs, double minMs, double maxMs, int errors, boolean equalToSequential) {
         String csv() {
@@ -77,6 +78,7 @@ public class FeatureBenchmarkRunner implements ApplicationRunner {
         private static String fmt(double v) { return String.format(java.util.Locale.ROOT, "%.3f", v); }
     }
 
+    /** Run every mode, pool size and delay, write the CSV and exit. */
     @Override
     public void run(ApplicationArguments args) throws Exception {
         Long userId = users.findByEmail(props.userEmail()).orElseThrow().getId();
@@ -119,6 +121,7 @@ public class FeatureBenchmarkRunner implements ApplicationRunner {
         System.exit(SpringApplication.exit(context, () -> 0));
     }
 
+    /** Warm up, then time the given preparation and check every result against the baseline. */
     private Row measure(String mode, int pool, int delay, int datasetRows, FeaturePreparation prep,
                         FeatureProviders.Context ctx, FeaturePreparation.Sections baseline) {
         for (int i = 0; i < props.warmup(); i++) prep.prepare(ctx);
@@ -141,11 +144,13 @@ public class FeatureBenchmarkRunner implements ApplicationRunner {
                 percentile(samples, 50), percentile(samples, 95), mean, samples[0], samples[samples.length - 1], errors, equal);
     }
 
+    /** Percentile of a sorted array. */
     private static double percentile(double[] sorted, int pct) {
         int idx = (int) Math.ceil(pct / 100.0 * sorted.length) - 1;
         return sorted[Math.max(0, Math.min(sorted.length - 1, idx))];
     }
 
+    /** Write the results as CSV. */
     private static void write(Path out, List<Row> rows) throws IOException {
         Files.createDirectories(out.getParent());
         List<String> lines = new ArrayList<>();

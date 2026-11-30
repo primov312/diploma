@@ -31,11 +31,13 @@ public class SellerController {
         this.sellers = sellers;
     }
 
+    /** Key figures of the seller's partner. */
     @GetMapping("/overview")
     public SellerDtos.Overview overview(@AuthenticationPrincipal AuthenticatedUser seller) {
         return sellers.overview(seller);
     }
 
+    /** Financed orders, filtered by loan status and date. */
     @GetMapping("/orders")
     public SellerDtos.Page<SellerDtos.Order> orders(@AuthenticationPrincipal AuthenticatedUser seller,
             @RequestParam(required = false) String status,
@@ -45,28 +47,33 @@ public class SellerController {
         return sellers.orders(seller, status, from, to, page, size);
     }
 
+    /** The seller's product list with the allowed categories and images. */
     @GetMapping("/products")
     public SellerDtos.Catalogue products(@AuthenticationPrincipal AuthenticatedUser seller) {
         return sellers.catalogue(seller);
     }
 
+    /** Add a product. */
     @PostMapping("/products")
     public ResponseEntity<SellerDtos.Product> create(@AuthenticationPrincipal AuthenticatedUser seller,
                                                      @Valid @RequestBody SellerDtos.ProductForm form) {
         return ResponseEntity.status(201).body(sellers.create(seller, form));
     }
 
+    /** Edit a product. */
     @PutMapping("/products/{id}")
     public SellerDtos.Product update(@AuthenticationPrincipal AuthenticatedUser seller, @PathVariable long id,
                                      @Valid @RequestBody SellerDtos.ProductForm form) {
         return sellers.update(seller, id, form);
     }
 
+    /** Hide a product from the marketplace. */
     @PostMapping("/products/{id}/deactivate")
     public SellerDtos.Product deactivate(@AuthenticationPrincipal AuthenticatedUser seller, @PathVariable long id) {
         return sellers.setActive(seller, id, false);
     }
 
+    /** Show a hidden product again. */
     @PostMapping("/products/{id}/activate")
     public SellerDtos.Product activate(@AuthenticationPrincipal AuthenticatedUser seller, @PathVariable long id) {
         return sellers.setActive(seller, id, true);

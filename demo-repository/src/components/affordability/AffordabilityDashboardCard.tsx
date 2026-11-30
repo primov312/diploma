@@ -6,11 +6,13 @@ import { errorMessage, useApi } from '../../hooks/useApi';
 import { formatCurrency } from '../../utils/format';
 import { Card, Loading, Notice } from '../app/Ui';
 
+// "2026-03" → short month label for the chart axis.
 const monthName = (month: string) => {
   const [year, value] = month.split('-').map(Number);
   return new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(new Date(Date.UTC(year, value - 1, 1)));
 };
 
+// Current affordable amount, its breakdown and a monthly history chart.
 export function AffordabilityDashboardCard({ refreshKey }: { refreshKey: number }) {
   const estimate = useApi(() => meApi.affordability(), [refreshKey]);
   const [months, setMonths] = useState(12);
@@ -18,6 +20,7 @@ export function AffordabilityDashboardCard({ refreshKey }: { refreshKey: number 
   const sellers = useApi(() => partnersApi.list(), []);
   const sellerName = (slug: string) => sellers.data?.find((item) => item.slug === slug)?.displayName ?? slug;
 
+  // Poll while a recalculation is running.
   useEffect(() => {
     if (estimate.status !== 'ready' || estimate.data.status !== 'UPDATING') return;
     const timer = window.setInterval(() => { estimate.reload(); history.reload(); }, 1800);

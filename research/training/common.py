@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from typing import Dict, List
 
+# Model input features, in the order the vector is built.
 FEATURES: List[str] = [
     "accountAgeMonths",
     "profileComplete",
@@ -27,11 +28,13 @@ FEATURES: List[str] = [
 
 def featurize(row: Dict) -> List[float]:
     """Map one application-shaped record (same field names as the analysis API) to the model vector."""
+
     income = float(row["monthlyIncome"])
     disposable = income - float(row["monthlyExpenses"]) - float(row["monthlyObligations"])
     ratio = disposable / income if income > 0 else -1.0
     capacity = max(1.0, disposable * 3.0)
     util = float(row["requestedAmount"]) / capacity
+
     return [
         float(row["accountAgeMonths"]),
         1.0 if row["profileComplete"] else 0.0,

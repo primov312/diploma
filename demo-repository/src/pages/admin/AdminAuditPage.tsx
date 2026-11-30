@@ -5,6 +5,7 @@ import { Card, Empty, Loading, Notice, Page } from '../../components/app/Ui';
 import { DataTable, Pager, Td, dateTime } from '../../components/app/Staff';
 import { errorMessage, useApi } from '../../hooks/useApi';
 
+// Events per page, and the action names offered in the filter.
 const SIZE = 50;
 const ACTIONS = ['ADMIN_SELLER_CREATED', 'ADMIN_USER_DISABLED', 'ADMIN_USER_ENABLED', 'ADMIN_PASSWORD_RESET', 'ADMIN_REVIEW_DECIDED',
   'ADMIN_PARTNER_UPDATED', 'SELLER_PRODUCT_CREATED', 'SELLER_PRODUCT_UPDATED', 'SELLER_PRODUCT_DEACTIVATED', 'SELLER_PRODUCT_ACTIVATED'];
@@ -15,6 +16,7 @@ const AdminAuditPage = () => {
   const [filters, setFilters] = useState(draft);
   const [page, setPage] = useState(0);
   const events = useApi(() => adminApi.audit({ ...filters, page, size: SIZE }), [filters, page]);
+  // Filters are edited in a draft and applied on submit.
   const set = (key: keyof typeof draft) => (value: string) => setDraft({ ...draft, [key]: value });
   const apply = (event: FormEvent) => { event.preventDefault(); setFilters(draft); setPage(0); };
 

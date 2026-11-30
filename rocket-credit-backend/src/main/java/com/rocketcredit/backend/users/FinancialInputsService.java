@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Keeps the customer's financial inputs as numbered revisions; every change bumps the generation and queues a recalculation. */
 @Service
 public class FinancialInputsService {
     private final JdbcTemplate jdbc;
@@ -22,6 +23,7 @@ public class FinancialInputsService {
         this.profiles = profiles;
     }
 
+    /** The current revision; the first one is created from the demo profile on first use. */
     @Transactional
     public FinancialInputsDto current(long userId) {
         ensureInitial(userId);
@@ -37,6 +39,7 @@ public class FinancialInputsService {
                 """, FinancialInputsService::map, userId);
     }
 
+    /** Save a new revision (optimistic lock). Amounts come from the demo profile; the housing situation cannot change here. */
     @Transactional
     public FinancialInputsSaveResult save(long userId, SaveFinancialInputsRequest request) {
         ensureInitial(userId);
@@ -54,6 +57,7 @@ public class FinancialInputsService {
         if (!request.housingSituation().name().equals(housing)) {
             throw ApiException.badRequest("HOUSING_EVIDENCE_REQUIRED", "Changing the housing situation needs a supporting document.");
         }
+
         var trusted = profiles.findById(userId).orElseThrow(() -> ApiException.notFound("Financial profile"));
         int revision = current + 1;
         String source = "AUTOMATIC";
@@ -67,6 +71,7 @@ public class FinancialInputsService {
                 request.expenseMode().name(), request.housingCost(), request.groceriesCost(),
                 request.utilitiesCost(), request.transportCost(), request.otherLivingCosts(),
                 trusted.getMonthlyExpenses(), trusted.getMonthlyObligations(), source);
+
         long nextGeneration = generation + 1;
         jdbc.update("UPDATE financial_input_state SET current_revision = ?, generation = ? WHERE user_id = ?",
                 revision, nextGeneration, userId);
@@ -96,6 +101,7 @@ public class FinancialInputsService {
         return revision;
     }
 
+    /** Create revision 1 and the state row once, and queue the first calculation. */
     private void ensureInitial(long userId) {
         var profile = profiles.findById(userId).orElseThrow(() -> ApiException.notFound("Financial profile"));
         jdbc.update("""
@@ -113,6 +119,7 @@ public class FinancialInputsService {
         jobs.enqueue(userId, ((Number) state.get("generation")).longValue(), ((Number) state.get("current_revision")).intValue());
     }
 
+    /** Only automatic expense mode is accepted, and no amounts may be sent. */
     private static void validate(SaveFinancialInputsRequest r) {
         if (r.expenseMode() != SaveFinancialInputsRequest.ExpenseMode.AUTOMATIC) {
             throw ApiException.badRequest("AUTOMATIC_COSTS_REQUIRED", "Living expenses are calculated automatically.");
@@ -123,6 +130,7 @@ public class FinancialInputsService {
         }
     }
 
+    /** Map a revision row to the DTO. */
     private static FinancialInputsDto map(ResultSet rs, int row) throws SQLException {
         return new FinancialInputsDto(rs.getInt("revision"), rs.getBigDecimal("monthly_net_income"),
                 rs.getString("housing_situation"), rs.getString("expense_mode"),

@@ -25,16 +25,19 @@ const DecisionForm = ({ review, onDecided }: { review: ReviewDetail; onDecided: 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Client-side checks: the approved amount must not exceed the possible or requested amount.
   const value = Number(amount);
   const amountError = outcome === 'APPROVED' && (!/^\d+(\.\d{1,2})?$/.test(amount.trim()) || !(value > 0) || value > max)
     ? `Enter an amount above 0 and at most ${formatUsd(max)}.` : null;
   const noteError = note.trim().length < 10 || note.trim().length > 500 ? 'Write 10 to 500 characters explaining the decision.' : null;
 
+  // First click: validate and ask for confirmation.
   const review_ = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     if (!amountError && !noteError) setConfirming(true);
   };
+  // Second click: send the decision.
   const send = async () => {
     setSending(true);
     setError(null);
@@ -88,6 +91,7 @@ const DecisionForm = ({ review, onDecided }: { review: ReviewDetail; onDecided: 
   </Card>;
 };
 
+// One REVIEW request with its automated result and the form for the human decision.
 const AdminReviewDetailPage = () => {
   const { applicationId } = useParams();
   const loaded = useApi(() => adminApi.review(applicationId!), [applicationId]);
@@ -97,6 +101,7 @@ const AdminReviewDetailPage = () => {
   if (loaded.status === 'loading') return <Page title="Review"><Loading /></Page>;
   if (loaded.status === 'error') return <Page title="Review" actions={back}>
     <Notice tone="error">{loaded.error instanceof ApiError && loaded.error.status === 404 ? 'There is no review for this request.' : errorMessage(loaded.error)}</Notice></Page>;
+
   const r = decided ?? loaded.data;
   const reasons = r.reasons.filter((code) => !isBudgetNote(code));
 

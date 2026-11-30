@@ -1,5 +1,6 @@
 import type { FormEvent, ReactNode } from 'react';
 
+// Props of the shared sign-in / sign-up form frame.
 type Props = {
   title: string;
   subtitle: string;
@@ -11,6 +12,7 @@ type Props = {
   footer: ReactNode;
 };
 
+// Card with a title, error message, the fields and a submit button.
 export const AuthForm = ({ title, subtitle, error, submitting, submitLabel, onSubmit, children, footer }: Props) => (
   <div className="page-shell flex justify-center">
     <div className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 md:mt-8 md:p-8">
@@ -26,6 +28,7 @@ export const AuthForm = ({ title, subtitle, error, submitting, submitLabel, onSu
   </div>
 );
 
+// Props of one labelled input.
 type FieldProps = {
   id: string;
   label: string;
@@ -37,6 +40,7 @@ type FieldProps = {
   hint?: string;
 };
 
+// Labelled input with an optional hint and inline error.
 export const Field = ({ id, label, type, value, onChange, autoComplete, error, hint }: FieldProps) => (
   <div>
     <label htmlFor={id} className="block text-sm font-medium text-gray-700">

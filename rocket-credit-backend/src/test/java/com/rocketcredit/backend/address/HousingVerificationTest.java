@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 
+/** Housing situation changes: document checks, outcomes and the endpoint guards. */
 class HousingVerificationTest extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper mapper;
@@ -37,6 +38,7 @@ class HousingVerificationTest extends AbstractIntegrationTest {
 
     private static final Path ASSETS = Path.of("../demo-repository/src/assets");
 
+    /** A customer named Riley Review with a saved address at Minta utca 12, 1051. */
     private long riley(String email) throws Exception {
         register(email, "password-123");
         long user = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
@@ -50,10 +52,12 @@ class HousingVerificationTest extends AbstractIntegrationTest {
         return user;
     }
 
+    /** One of the prepared sample housing documents. */
     private static MockMultipartFile sample(String name) throws Exception {
         return new MockMultipartFile("image", name + ".png", "image/png", Files.readAllBytes(ASSETS.resolve("sample-housing-" + name + ".png")));
     }
 
+    /** A fake analysis result for the given document type. */
     private ObjectNode extraction(String documentType) throws Exception {
         return (ObjectNode) mapper.readTree("""
                 {"status":"EXTRACTED","analysisMode":"AI","provider":"TYPESAFE","documentType":"%s","confidence":0.98,

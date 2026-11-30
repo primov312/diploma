@@ -21,22 +21,26 @@ from common import FEATURES, featurize
 MODEL_VERSION = "logreg-v1"
 
 
+# Read a CSV file into a feature matrix X and label vector y.
 def load(path: pathlib.Path) -> tuple[np.ndarray, np.ndarray]:
     with path.open() as fh:
         rows = list(csv.DictReader(fh))
     for r in rows:
         r["profileComplete"] = r["profileComplete"] == "True"
         r["emailVerified"] = r["emailVerified"] == "True"
+
     X = np.array([featurize(r) for r in rows], dtype=float)
     y = np.array([int(r["default"]) for r in rows], dtype=float)
     return X, y
 
 
+# L2-regularised logistic regression fitted with Newton's method; returns (coefficients, intercept).
 def fit(X: np.ndarray, y: np.ndarray, l2: float = 1.0, iters: int = 50) -> tuple[np.ndarray, float]:
     n, d = X.shape
     Xb = np.hstack([X, np.ones((n, 1))])
     w = np.zeros(d + 1)
     reg = np.eye(d + 1) * l2; reg[d, d] = 0.0   # do not regularise the intercept
+
     for _ in range(iters):
         z = Xb @ w
         p = 1.0 / (1.0 + np.exp(-z))
@@ -50,6 +54,7 @@ def fit(X: np.ndarray, y: np.ndarray, l2: float = 1.0, iters: int = 50) -> tuple
     return w[:d], float(w[d])
 
 
+# Train on train.csv, standardising inputs first, and write the model JSON used by the service.
 def main() -> None:
     ap = argparse.ArgumentParser()
     here = pathlib.Path(__file__).parent
@@ -57,10 +62,12 @@ def main() -> None:
     ap.add_argument("--out", default=str(here / "../../rocket-credit-analysis/app/model/model-v1.json"))
     args = ap.parse_args()
 
+    # Fit the model on standardised features.
     X, y = load(pathlib.Path(args.data) / "train.csv")
     mean = X.mean(axis=0); std = X.std(axis=0); std[std == 0] = 1.0
     coef, intercept = fit((X - mean) / std, y)
 
+    # Everything the service needs to reproduce predictions.
     artifact = {
         "modelVersion": MODEL_VERSION,
         "trainedOn": date.today().isoformat(),
@@ -74,6 +81,7 @@ def main() -> None:
         "trainingRows": int(len(y)),
         "trainingDefaultRate": round(float(y.mean()), 4),
     }
+
     out = pathlib.Path(args.out).resolve(); out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(artifact, indent=2) + "\n")
     print(f"wrote {out}")

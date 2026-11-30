@@ -37,12 +37,16 @@ const REASON_TEXT: Record<string, string> = {
   AI_RISK_ELEVATED: 'The AI model estimated an elevated risk for this request.',
 };
 
+// Reason codes that describe which costs were used, not why a request was declined.
 const BUDGET_NOTES = new Set(['SUPPLIED_DEMO_EXPENSE_BASELINE', 'LOCAL_COSTS_NOT_APPLIED', 'AUTOMATIC_LIVING_COSTS_APPLIED',
   'LOCAL_COST_FLOOR_APPLIED', 'DISTRICT_RENT_FLOOR_APPLIED', 'DISTRICT_GROCERY_FLOOR_APPLIED', 'DISTRICT_OTHER_FLOOR_APPLIED']);
+// True for a budget note rather than a decline reason.
 export const isBudgetNote = (code: string) => BUDGET_NOTES.has(code);
 
+// Plain text for a reason code, with a readable fallback for unknown codes.
 export const reasonText = (code: string): string => REASON_TEXT[code] ?? code.replaceAll('_', ' ').toLowerCase();
 
+// Label, summary and colour classes for each decision status.
 export const STATUS_TEXT: Record<DecisionStatus, { label: string; summary: string; tone: string }> = {
   APPROVED: {
     label: 'Approved',
@@ -61,12 +65,14 @@ export const STATUS_TEXT: Record<DecisionStatus, { label: string; summary: strin
   },
 };
 
+// One sentence on whether and how AI took part in the decision.
 export const AI_STATUS_TEXT: Record<AiStatus, string> = {
   NOT_REQUESTED: 'AI analysis was not requested; rules only.',
   UNAVAILABLE: 'AI analysis was requested but no model was available; rules only.',
   APPLIED: 'AI analysis contributed to this result.',
 };
 
+// Display names of the decision factors.
 export const FACTOR_LABEL: Record<string, string> = {
   profile: 'Profile',
   history: 'History with this seller',

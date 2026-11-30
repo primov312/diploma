@@ -23,6 +23,7 @@ public class SocialConnectionService {
         this.props = props;
     }
 
+    /** Configuration and connection state for the user. */
     public SocialConnectionDtos.Status status(long userId) {
         return jdbc.query("SELECT display_name, connected_at, token_expires_at FROM social_connections WHERE user_id=?",
                 rs -> rs.next()
@@ -32,11 +33,13 @@ public class SocialConnectionService {
                 userId);
     }
 
+    /** Facebook Login URL; 400 when Facebook is not configured. */
     public String authorizeUrl(String state) {
         requireConfigured();
         return facebook.authorizeUrl(state);
     }
 
+    /** Exchange the code, check the granted permissions and store the encrypted token. */
     public void connect(long userId, String code) {
         requireConfigured();
         var token = facebook.exchangeCode(code);
@@ -60,22 +63,26 @@ public class SocialConnectionService {
         }
     }
 
+    /** The decrypted token, when connected. */
     public Optional<String> token(long userId) {
         return jdbc.query("SELECT token_ciphertext FROM social_connections WHERE user_id=?",
                 rs -> rs.next() ? Optional.of(cipher.decrypt(rs.getString(1))) : Optional.<String>empty(), userId);
     }
 
+    /** Revoke the token at Facebook (best effort) and delete the connection. */
     public void disconnect(long userId) {
         token(userId).ifPresent(facebook::revoke);
         jdbc.update("DELETE FROM social_connections WHERE user_id=?", userId);
     }
 
+    /** 400 when the Meta app is not configured. */
     private void requireConfigured() {
         if (!props.configured()) {
             throw ApiException.badRequest("SOCIAL_NOT_CONFIGURED", "Facebook login is not configured on this server (set META_APP_ID and META_APP_SECRET).");
         }
     }
 
+    /** Database timestamp → Instant. */
     private static Instant instant(Timestamp ts) {
         return ts == null ? null : ts.toInstant();
     }

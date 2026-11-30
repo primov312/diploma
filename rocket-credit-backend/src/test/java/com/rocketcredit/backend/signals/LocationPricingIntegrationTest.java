@@ -15,12 +15,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+/** Location pricing datasets during analysis runs. */
 class LocationPricingIntegrationTest extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired DemoSignalService signals;
     @Autowired ObjectMapper mapper;
     @MockBean AnalysisClient analysis;
 
+    /** Insert a pricing dataset with the given café price and return its version. */
     private String dataset(int cafePrice) {
         String version = "test-" + UUID.randomUUID();
         String checksum = UUID.randomUUID().toString().replace("-", "").repeat(2);
@@ -52,6 +54,7 @@ class LocationPricingIntegrationTest extends AbstractIntegrationTest {
         return version;
     }
 
+    /** Make one dataset the active one. */
     private void activate(String version) {
         jdbc.update("UPDATE location_price_datasets SET active=FALSE WHERE active");
         if (version != null) jdbc.update("UPDATE location_price_datasets SET active=TRUE WHERE dataset_version=?", version);

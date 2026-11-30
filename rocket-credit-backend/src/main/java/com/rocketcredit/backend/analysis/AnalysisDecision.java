@@ -20,6 +20,7 @@ public record AnalysisDecision(
         String modelVersion,
         Map<String, Double> aiContributions
 ) {
+    /** Score, weight and reasons of one decision factor. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Factor(Double score, double weight, List<String> reasons, Map<String, Object> details) {}
 }

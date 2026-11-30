@@ -15,14 +15,17 @@ export const districtId = (value: unknown): string | null => {
   return value.toUpperCase().split(/[^A-Z]+/).find((token) => IDS.has(token)) ?? null;
 };
 
+// Count visits per district id, ignoring values that are not a district.
 export const countVisits = (districts: unknown[]) => districts.reduce<Record<string, number>>((counts, value) => {
   const id = districtId(value);
   if (id) counts[id] = (counts[id] ?? 0) + 1;
   return counts;
 }, {});
 
+// Colour step for a count; -1 means no visits.
 const level = (count: number, max: number) => count <= 0 ? -1 : Math.min(RAMP.length - 1, Math.ceil((count / max) * RAMP.length) - 1);
 
+// Visit counts by district, the home district, and the selection callback.
 type Props = {
   counts: Record<string, number>;
   home?: string | null;
@@ -39,6 +42,7 @@ export function BudapestDistrictMap({ counts, home, selected, onSelect }: Props)
   const top = useMemo(() => Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, [counts]);
   const label = (id: string) => `District ${id}: ${counts[id] ?? 0} visit${counts[id] === 1 ? '' : 's'}${id === top ? ' · most visited' : ''}${id === home ? ' · your address' : ''}`;
 
+  // Position the tooltip at the pointer, or at the district label for keyboard focus.
   const placeAt = (id: string, event?: PointerEvent) => {
     const box = frame.current?.getBoundingClientRect();
     if (!box) return;

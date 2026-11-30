@@ -23,10 +23,12 @@ MIN_CHOICE = 0.6  # minimum Choice confidence for a copied value
 NONE = "none"
 
 
+# True when the service runs in AI mode (otherwise fixtures are used).
 def ai_mode(settings: Settings) -> bool:
     return settings.demo_provider_mode.upper() == "AI"
 
 
+# True when a TypeSafe API key is configured.
 def configured(settings: Settings) -> bool:
     return bool(settings.typesafe_api_key)
 
@@ -38,6 +40,7 @@ def ask(state: dict, questions: dict, settings: Settings, image: bool = False) -
     type or HTTP status are logged — never the state, the questions or the answers.
     """
     base = {"provider": PROVIDER, "model": settings.typesafe_model}
+
     try:
         with typesafe_sdk.TypeSafeClient(api_key=settings.typesafe_api_key, model=settings.typesafe_model,
                                          timeout=float(settings.typesafe_timeout)) as client:
@@ -51,5 +54,6 @@ def ask(state: dict, questions: dict, settings: Settings, image: bool = False) -
         raise
 
 
+# Map a probability to a LOW / MEDIUM / HIGH confidence band.
 def band(probability: float) -> Literal["LOW", "MEDIUM", "HIGH"]:
     return "HIGH" if probability >= 0.9 else "MEDIUM" if probability >= 0.7 else "LOW"

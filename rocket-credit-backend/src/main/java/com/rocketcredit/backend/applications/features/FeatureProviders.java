@@ -17,14 +17,17 @@ public final class FeatureProviders {
     /** What every provider needs; captured once per application. */
     public record Context(Long userId, Long partnerId, OffsetDateTime observedAt) {}
 
+    /** Account facts. */
     public interface ProfileFeatureProvider {
         FeatureBundle.Profile profile(Context ctx);
     }
 
+    /** Purchase history with the partner. */
     public interface HistoryFeatureProvider {
         FeatureBundle.History history(Context ctx);
     }
 
+    /** Income, expenses and obligations. */
     public interface FinanceFeatureProvider {
         FeatureBundle.Finance finance(Context ctx);
 
@@ -33,5 +36,6 @@ public final class FeatureProviders {
         }
     }
 
+    /** Legacy finance section plus the affordability calculation inputs. */
     public record FinanceFeatures(FeatureBundle.Finance finance, AffordabilityRequest.Inputs affordability) {}
 }

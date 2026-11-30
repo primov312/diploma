@@ -3,15 +3,18 @@ import { mockCustomerApi } from './support/redesignFixture';
 import { agreeIfAsked } from './support/consent';
 import { formatCurrency } from '../src/utils/format';
 
+// Pick an option from one of the app's custom dropdowns.
 async function choose(page:Page,label:string,option:string) {
   await page.getByLabel(label,{exact:true}).click();
   await page.getByRole('option',{name:option,exact:true}).click();
 }
+// Move the apply form from the purchase step to the review step with a 6-month plan.
 async function reviewTerms(page:Page) {
   await page.getByRole('button',{name:'Continue'}).click();
   await page.getByLabel('Number of payments').selectOption('6');
   await page.getByRole('button',{name:'See my payments'}).click();
 }
+// Dashboard tabs checked by the tests.
 const tabs = [
   ['budget','Budget','Income and housing'],
   ['activity','Activity','Where you spend time'],

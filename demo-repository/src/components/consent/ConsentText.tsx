@@ -8,6 +8,7 @@ export const ConsentText = ({ item }: { item: ConsentItem }) =>
     <p className="mt-2 max-w-3xl leading-relaxed">{item.text}</p>
   </details>;
 
+// When and how the consent was given, or that the customer must agree again to new wording.
 export const decidedText = (item: ConsentItem) => {
   if (!item.decidedAt) return 'No choice recorded yet.';
   const when = new Date(item.decidedAt).toLocaleString();

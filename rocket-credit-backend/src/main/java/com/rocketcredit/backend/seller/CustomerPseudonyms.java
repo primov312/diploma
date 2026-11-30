@@ -24,6 +24,7 @@ public class CustomerPseudonyms {
     private static final Logger log = LoggerFactory.getLogger(CustomerPseudonyms.class);
     private final SecretKeySpec key;
 
+    /** Use the shared secret as the HMAC key, or a random key when none is configured. */
     public CustomerPseudonyms(AnalysisProperties analysis) {
         byte[] secret = analysis.sharedSecret().getBytes(StandardCharsets.UTF_8);
         if (secret.length == 0) {
@@ -34,6 +35,7 @@ public class CustomerPseudonyms {
         this.key = new SecretKeySpec(secret, "HmacSHA256");
     }
 
+    /** "C-" plus six hex characters of HMAC(partner, user). */
     public String of(long partnerId, long userId) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

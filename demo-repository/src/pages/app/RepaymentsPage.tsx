@@ -8,8 +8,10 @@ import { Card, Empty, Loading, Notice, Page } from '../../components/app/Ui';
 import LocalDropdown from '../../components/common/LocalDropdown';
 import { money, PaymentStatus, TopUpLink, WalletTabs } from '../../components/payments/PaymentUi';
 
+// Status filter options.
 const STATUSES: [string, string][] = [['UNPAID', 'To pay'], ['OVERDUE', 'Overdue'], ['PAID', 'Paid'], ['ALL', 'All']];
 
+// One loan's installments with an early-settlement option.
 function LoanDetails({ id }: { id: number }) {
   const loan = useFinancial(() => paymentsApi.loan(id), [id]);
   const action = usePaymentAction(); const [quote, setQuote] = useState<SettlementQuote>(), [message, setMessage] = useState('');
@@ -30,6 +32,7 @@ function LoanDetails({ id }: { id: number }) {
   </div></Card>;
 }
 
+// Upcoming and past installments, with filters and a pay button per installment.
 export default function RepaymentsPage() {
   const [params, setParams] = useSearchParams(); const loanId = params.get('loanId') ?? '';
   const [partner, setPartner] = useState(''), [status, setStatus] = useState('UNPAID'), [page, setPage] = useState(0);
@@ -37,7 +40,9 @@ export default function RepaymentsPage() {
   const list = useFinancial(() => paymentsApi.repayments({ loanId, partner, status, page }), [loanId, partner, status, page]);
   const partners = useApi(partnersApi.list, []); const action = usePaymentAction();
   const update = (set: (v: string) => void) => (v: string) => { set(v); setPage(0); setConfirm(undefined); };
+
   const validLoan = Number.isSafeInteger(Number(loanId)) && Number(loanId) > 0;
+
   return <Page title="Wallet">
     <WalletTabs />
     <div className="space-y-6">

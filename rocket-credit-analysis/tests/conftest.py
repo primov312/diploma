@@ -2,11 +2,13 @@ import os
 
 import pytest
 
+# Token the tests send in X-Analysis-Token.
 os.environ.setdefault("ANALYSIS_SHARED_SECRET", "test-secret")
 
 from app.policy import load_policy  # noqa: E402
 
 
+# The policy shipped with the service, loaded once per test session.
 @pytest.fixture(scope="session")
 def policy():
     return load_policy("app/policy.json")

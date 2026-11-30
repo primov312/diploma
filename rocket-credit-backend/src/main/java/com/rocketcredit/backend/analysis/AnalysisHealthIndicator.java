@@ -13,6 +13,7 @@ public class AnalysisHealthIndicator implements HealthIndicator {
         this.client = client;
     }
 
+    /** UP with policy and model versions when the service answers, DOWN otherwise. */
     @Override
     public Health health() {
         try {

@@ -5,8 +5,12 @@
 #   ITERATIONS=500 DELAYS=0,20,50 POOLS=2,3 OUT=results-pools.csv research/benchmarks/run.sh
 # Requires: the diploma stack up (docker compose ... up), Java 21 + Maven on the host.
 set -eu
+
+# Load database credentials from the diploma stack's .env file.
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/rocket-credit-deployment/diploma/.env"
+
+# Run the backend's benchmark profile against the local database (no analysis service needed).
 cd "$ROOT/rocket-credit-backend"
 DB_URL="jdbc:postgresql://localhost:${DB_HOST_PORT:-5438}/${DB_NAME:-rocketcredit}" \
 DB_USER="${DB_APP_USER:-rocket_app}" DB_PASSWORD="${DB_APP_PASSWORD}" \

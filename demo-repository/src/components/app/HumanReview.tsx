@@ -14,6 +14,7 @@ export const reviewLabel = (a: Application): string | null =>
  * automatic result, which stays unchanged (human intervention, GDPR Art. 22(3)).
  */
 export const HumanReview = ({ application: a }: { application: Application }) => {
+  // Automated decisions have no human review.
   if (!a.reviewState) return null;
   if (a.reviewState === 'OPEN') {
     return <section aria-label="Human review" className="mb-6 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-700 md:p-6">
@@ -21,6 +22,7 @@ export const HumanReview = ({ application: a }: { application: Application }) =>
       <p className="mt-2">An administrator will look at this request and decide. You will see the result here.</p>
     </section>;
   }
+
   const approved = a.reviewState === 'APPROVED';
   return <section aria-label="Human review" className={cn('mb-6 rounded-lg border p-4 md:p-6',
     approved ? 'border-success-100 bg-success-50' : 'border-error-100 bg-error-50')}>

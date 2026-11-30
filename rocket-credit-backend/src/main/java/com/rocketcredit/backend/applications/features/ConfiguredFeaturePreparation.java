@@ -20,11 +20,13 @@ public class ConfiguredFeaturePreparation implements FeaturePreparation {
                 props.mode(), props.poolSize(), props.queueCapacity(), props.deadline());
     }
 
+    /** Delegate to the configured implementation. */
     @Override
     public Sections prepare(FeatureProviders.Context ctx) {
         return delegate.prepare(ctx);
     }
 
+    /** The mode of the configured implementation. */
     @Override
     public CreditApplicationEntity.PreparationMode mode() {
         return delegate.mode();

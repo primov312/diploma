@@ -11,6 +11,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** REST endpoints for the customer's synthetic profile and financial inputs. */
 @RestController
 public class ProfileController {
     private final UserService users;
@@ -24,6 +25,7 @@ public class ProfileController {
         this.financialInputs = financialInputs;
     }
 
+    /** The synthetic financial profile. */
     @GetMapping("/api/me/profile")
     public FinancialProfileDto profile(@AuthenticationPrincipal AuthenticatedUser principal) {
         var user = users.requireById(principal.getId());
@@ -33,11 +35,13 @@ public class ProfileController {
                 p.isProfileComplete(), p.isEmailVerified(), p.getSyntheticSource().name(), Math.max(0, ageMonths));
     }
 
+    /** The current financial inputs. */
     @GetMapping("/api/me/financial-inputs")
     public FinancialInputsDto financialInputs(@AuthenticationPrincipal AuthenticatedUser principal) {
         return financialInputs.current(principal.getId());
     }
 
+    /** Save new financial inputs. */
     @PutMapping("/api/me/financial-inputs")
     public FinancialInputsSaveResult saveFinancialInputs(@AuthenticationPrincipal AuthenticatedUser principal,
                                                           @Valid @RequestBody SaveFinancialInputsRequest request) {

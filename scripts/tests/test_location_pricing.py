@@ -17,11 +17,14 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import import_budapest_location_prices as pricing
 
+# The committed price snapshot used as test input.
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOT = ROOT / 'scripts/data/budapest-location-prices-2026-09-30.json'
 
 
+# Calculation, validation and parser tests that need no database.
 class PricingTests(unittest.TestCase):
+    # Every test starts from a fresh copy of the committed snapshot.
     def setUp(self):
         self.snapshot = pricing.load_snapshot(SNAPSHOT)
 
@@ -30,12 +33,14 @@ class PricingTests(unittest.TestCase):
         self.assertEqual(len(result['districts']), 23)
         self.assertEqual(len(result['prices']), 115)
         self.assertEqual(result['districtAverage'], Decimal('5341.304348'))
+
         mean_coff = sum(d['coff'] for d in result['districts']) / Decimal(23)
         self.assertLess(abs(mean_coff - 1), Decimal('.000001'))
         expected = {2: '1.166382', 5: '1.310541', 23: '.790069'}
         for d in result['districts']:
             if d['districtNumber'] in expected:
                 self.assertEqual(d['coff'], Decimal(expected[d['districtNumber']]))
+
         cafe_v = next(p for p in result['prices'] if p['districtId']=='budapest-v' and p['category']=='CAFE')
         self.assertEqual(cafe_v['estimatedPrice'], Decimal('1952.71'))
 
@@ -51,6 +56,7 @@ class PricingTests(unittest.TestCase):
                          (Decimal(n)/100*ratio).quantize(Decimal('.01'), rounding=pricing.ROUND_HALF_UP) !=
                          (Decimal(n)/100*rounded).quantize(Decimal('.01'), rounding=pricing.ROUND_HALF_UP))
         cafe['price'] = str(candidate)
+
         result = pricing.calculate(self.snapshot)
         actual = next(p['estimatedPrice'] for p in result['prices'] if p['districtId']=='budapest-i' and p['category']=='CAFE')
         self.assertEqual(actual, (candidate*ratio).quantize(Decimal('.01'), rounding=pricing.ROUND_HALF_UP))
@@ -69,9 +75,11 @@ class PricingTests(unittest.TestCase):
         for value in ['0', '-1', 'NaN', 'Infinity', '1.001', '10000000000']:
             self.snapshot['housing']['districts'][0]['rentPerM2'] = value
             with self.subTest(value=value), self.assertRaises(pricing.PricingError): pricing.calculate(self.snapshot)
+
         self.snapshot = pricing.load_snapshot(SNAPSHOT)
         self.snapshot['baselines'][1]['unit'] = 'DRINK'
         with self.assertRaises(pricing.PricingError): pricing.calculate(self.snapshot)
+
         self.snapshot = pricing.load_snapshot(SNAPSHOT); self.snapshot['currency']='USD'
         with self.assertRaises(pricing.PricingError): pricing.calculate(self.snapshot)
 
@@ -80,6 +88,7 @@ class PricingTests(unittest.TestCase):
         self.assertEqual(grocery['price'], '2720')
         grocery['evidence']['components'][0]['quantity']='2'
         with self.assertRaises(pricing.PricingError): pricing.calculate(self.snapshot)
+
         grocery['evidence']['components'][0]['quantity']='1'; grocery['price']='1'
         with self.assertRaises(pricing.PricingError): pricing.calculate(self.snapshot)
 
@@ -90,6 +99,7 @@ class PricingTests(unittest.TestCase):
         self.snapshot['housing']['retrievedAt']='2026-10-04T12:00:00Z'
         for baseline in self.snapshot['baselines']: baseline['retrievedAt']='2026-10-04T12:00:00Z'
         self.assertEqual(original, pricing.calculate(self.snapshot)['datasetVersion'])
+
         self.snapshot['housing']['districts'][0]['rentPerM2']='5000'
         self.assertNotEqual(original, pricing.calculate(self.snapshot)['datasetVersion'])
 
@@ -107,6 +117,7 @@ class PricingTests(unittest.TestCase):
         for text in ['6.23','-1','1.234.5','abc']:
             with self.assertRaises(pricing.PricingError): pricing.hungarian_number(text)
 
+    # The parsers run on small hand-written HTML/PDF text that mirrors each real source.
     def test_housing_parser_uses_mean_not_median_or_percentage(self):
         rows=''.join(f'<tr><td>Budapest {roman}. kerület</td><td>4.000</td><td>6.230<small>(+1,2%)</small></td><td>1.000</td><td>10.000</td><td>850<small>(-2%)</small></td></tr>' for roman in pricing.ROMANS)
         html=f'<h1>Kiadó - Lakás</h1><p>Utoljára frissítve: 2026.09.30.</p><table><thead><tr><th>Kiadó - Lakás</th></tr><tr><th>Kerület</th><th>Medián</th><th>Átlag</th><th>Min</th><th>Max</th><th>Ingatlan</th></tr></thead><tbody>{rows}</tbody></table>'
@@ -142,7 +153,9 @@ class PricingTests(unittest.TestCase):
 
 
 @unittest.skipUnless(os.environ.get('LOCATION_PRICING_TEST_DATABASE_URL'),'Set LOCATION_PRICING_TEST_DATABASE_URL for PostgreSQL tests')
+# Import tests against a real PostgreSQL in a temporary schema (run only when the URL is set).
 class PostgreSQLTests(unittest.TestCase):
+    # Create a temporary schema with the pricing tables.
     def setUp(self):
         import psycopg
         from psycopg import sql
@@ -153,6 +166,7 @@ class PostgreSQLTests(unittest.TestCase):
         self.connection.execute((ROOT/'rocket-credit-backend/src/main/resources/db/migration/V10__budapest_location_pricing.sql').read_text())
         self.snapshot=pricing.load_snapshot(SNAPSHOT)
 
+    # Drop the temporary schema.
     def tearDown(self):
         from psycopg import sql
         self.connection.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(self.schema)))
@@ -163,6 +177,7 @@ class PostgreSQLTests(unittest.TestCase):
         self.assertEqual(version,pricing.import_snapshot(self.snapshot,self.connection))
         for table,expected in [('location_price_datasets',1),('location_district_prices',23),('location_venue_baselines',5),('location_venue_prices',115)]:
             self.assertEqual(self.connection.execute(f'SELECT count(*) FROM {table}').fetchone()[0],expected)
+
         self.snapshot['housing']['districts'][0]['rentPerM2']='6471'
         newer=pricing.import_snapshot(self.snapshot,self.connection)
         self.assertNotEqual(version,newer)
@@ -174,10 +189,12 @@ class PostgreSQLTests(unittest.TestCase):
         version=pricing.import_snapshot(self.snapshot,self.connection)
         self.snapshot['housing']['districts'][0]['rentPerM2']='6471'
         expected=pricing.calculate(self.snapshot)['datasetVersion']
+
         # Force a real database error after district/baseline inserts but before publication.
         self.connection.execute("CREATE FUNCTION reject_test_price() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'simulated insert failure'; END; $$")
         self.connection.execute('CREATE TRIGGER reject_test_price BEFORE INSERT ON location_venue_prices FOR EACH ROW EXECUTE FUNCTION reject_test_price()')
         with self.assertRaises(psycopg.Error): pricing.import_snapshot(self.snapshot,self.connection)
+
         self.assertEqual(self.connection.execute('SELECT dataset_version FROM location_price_datasets WHERE active').fetchall(),[(version,)])
         self.assertEqual(self.connection.execute('SELECT count(*) FROM location_price_datasets WHERE dataset_version=%s',(expected,)).fetchone()[0],0)
         self.assertEqual(self.connection.execute('SELECT count(*) FROM location_district_prices WHERE dataset_version=%s',(expected,)).fetchone()[0],0)

@@ -1,7 +1,9 @@
 import { useId } from 'react';
 import type { WalletChart } from '../../api/payments';
 import { money } from './PaymentUi';
+// Balance line chart and a bar chart of top-ups, purchases and repayments.
 export default function WalletCharts({ data }: { data: WalletChart }) {
+  // Scale both charts to their data.
   const id = useId();
   const max = Math.max(1, ...data.points.map(p => Number(p.balance)));
   const x = (index: number) => 80 + index * 600 / Math.max(1, data.points.length - 1);
@@ -9,6 +11,7 @@ export default function WalletCharts({ data }: { data: WalletChart }) {
   const line = data.points.map((p, i) => `${x(i)},${y(p.balance)}`).join(' ');
   const flowMax = Math.max(1, ...data.flows.flatMap(p => [Number(p.topUps), Number(p.purchases), Number(p.repayments)]));
   const colors = ['#246544', '#173450', '#A35F19'];
+
   return <div className="grid gap-8 xl:grid-cols-2">
     <section aria-labelledby={`${id}-balance`}><h3 id={`${id}-balance`} className="font-semibold">Balance over time</h3>
       <svg viewBox="0 0 720 230" role="img" aria-labelledby={`${id}-balance ${id}-desc`} className="w-full"><desc id={`${id}-desc`}>End-of-day balance. Values are available in the table below.</desc>

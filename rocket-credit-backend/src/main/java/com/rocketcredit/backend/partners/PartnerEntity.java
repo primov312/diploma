@@ -4,6 +4,7 @@ package com.rocketcredit.backend.partners;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
+/** A partner store that offers Rocket Credit. */
 @Entity
 @Table(name = "partners")
 public class PartnerEntity {
@@ -27,6 +28,7 @@ public class PartnerEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    // JPA needs a no-argument constructor.
     protected PartnerEntity() {}
 
     public PartnerEntity(String slug, String displayName, BigDecimal amountCap) {
@@ -35,6 +37,7 @@ public class PartnerEntity {
         this.amountCap = amountCap;
     }
 
+    // Getters and setters.
     public Long getId() { return id; }
     public String getSlug() { return slug; }
     public String getDisplayName() { return displayName; }

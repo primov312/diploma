@@ -24,11 +24,13 @@ class ParallelFeaturePreparationTest {
     private static final FeatureBundle.History HISTORY = new FeatureBundle.History(3, new BigDecimal("50.00"), 0.0, 1.0, 6, 5);
     private static final FeatureBundle.Finance FINANCE = new FeatureBundle.Finance(new BigDecimal("3000"), new BigDecimal("2000"), new BigDecimal("100"));
 
+    /** Stop the executor after each test. */
     @AfterEach
     void shutdown() {
         executor.shutdownNow();
     }
 
+    /** Parallel preparation with the given deadline and providers. */
     private ParallelFeaturePreparation prep(Duration deadline, FeatureProviders.ProfileFeatureProvider p,
                                             FeatureProviders.HistoryFeatureProvider h, FeatureProviders.FinanceFeatureProvider f) {
         return new ParallelFeaturePreparation(executor, deadline, p, h, f);

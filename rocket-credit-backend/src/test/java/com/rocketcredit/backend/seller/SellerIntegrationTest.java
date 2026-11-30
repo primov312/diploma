@@ -31,6 +31,7 @@ class SellerIntegrationTest extends AbstractIntegrationTest {
     private String slugA, slugB;
     private MockHttpSession sellerA, sellerB;
 
+    /** Two fresh partners, each with its own seller. */
     @BeforeEach
     void setUp() throws Exception {
         when(analysis.score(any())).thenReturn(new AnalysisDecision("APPROVED", new BigDecimal("0.95"), new BigDecimal("500"), "USD",
@@ -44,25 +45,30 @@ class SellerIntegrationTest extends AbstractIntegrationTest {
         sellerB = createSeller(admin, partnerB, uniqueEmail());
     }
 
+    /** Slug of a partner. */
     private String slug(long partner) {
         return testJdbc.queryForObject("SELECT slug FROM partners WHERE id=?", String.class, partner);
     }
 
+    /** Product form JSON. */
     private static String product(String name, String price) {
         return "{\"name\":\"%s\",\"description\":\"A test product.\",\"category\":\"Plans\",\"imagePath\":\"/catalog/streambox-basic-monthly.jpg\",\"price\":%s}"
                 .formatted(name, price);
     }
 
+    /** Create a product as a seller and return its id. */
     private long create(MockHttpSession seller, String name, String price) throws Exception {
         String body = mvc.perform(postJson("/api/seller/products", product(name, price), fetchCsrf()).session(seller))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 
+    /** The public catalog JSON. */
     private String catalog() throws Exception {
         return mvc.perform(get("/api/catalog")).andReturn().getResponse().getContentAsString();
     }
 
+    /** Submit an approved application for a product. */
     private long apply(MockHttpSession customer, String slug, long product) throws Exception {
         String quote = mvc.perform(postJson("/api/credit-quotes",
                         "{\"partnerSlug\":\"%s\",\"productId\":%d,\"termUnit\":\"MONTH\",\"installmentCount\":3}".formatted(slug, product), fetchCsrf())
@@ -74,6 +80,7 @@ class SellerIntegrationTest extends AbstractIntegrationTest {
         return ((Number) JsonPath.read(app, "$.id")).longValue();
     }
 
+    /** Accept an application and return the loan id. */
     private long accept(MockHttpSession customer, long application) throws Exception {
         String body = mvc.perform(postJson("/api/applications/" + application + "/accept", "{}", fetchCsrf()).session(customer)
                 .header("Idempotency-Key", UUID.randomUUID().toString())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

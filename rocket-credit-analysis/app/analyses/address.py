@@ -25,6 +25,7 @@ class ClaimedAddress(BaseModel):
     unit: str | None = Field(None, max_length=40)
 
 
+# Request body for the address check: the uploaded image plus the details to look for on it.
 class AddressImageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     imageData: str = Field(..., min_length=1, max_length=7_000_000)
@@ -32,6 +33,7 @@ class AddressImageRequest(BaseModel):
     claimed: ClaimedAddress
 
 
+# Result sent back to the backend; a detail is echoed only when the document shows it.
 class AddressExtraction(BaseModel):
     status: Literal["EXTRACTED", "AI_UNAVAILABLE"]
     dataSource: DataSource
@@ -51,6 +53,7 @@ class AddressExtraction(BaseModel):
     fieldChecks: dict[str, float] | None = None
 
 
+# The questions Jev is asked for address documents, plus the hash of the prepared demo sample.
 ADDRESS_CHECK = DocumentCheck(
     name="address",
     kind_question="What kind of document is the image in `document`?",
@@ -70,5 +73,6 @@ ADDRESS_CHECK = DocumentCheck(
 )
 
 
+# Run the shared document check with the address questions.
 def extract_address_image(image_data: str, mime_type: str, claimed: ClaimedAddress, settings: Settings) -> AddressExtraction:
     return AddressExtraction(**check_document(ADDRESS_CHECK, image_data, mime_type, claimed.model_dump(), settings))

@@ -3,12 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockCustomerApi } from './support/redesignFixture';
 
 /** Consent: nothing is processed before the customer agrees, and every choice can be changed later. */
+// Move the apply form from the purchase step to the review step with a 6-month plan.
 async function reviewTerms(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Number of payments').selectOption('6');
   await page.getByRole('button', { name: 'See my payments' }).click();
 }
 
+// Only the consent and application requests, in the order they were sent.
 const consentCalls = (requests: { path: string; body: Record<string, unknown> }[]) =>
   requests.filter(r => r.path.startsWith('/api/me/consents/') || r.path === '/api/applications');
 

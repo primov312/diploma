@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { ApiError } from '../api/client';
 import { authApi, type User } from '../api/auth';
 
+// What the auth context gives to every component.
 type AuthState = {
   user: User | null;
   /** true until the first GET /api/me has answered */
@@ -13,6 +14,7 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+// Holds the signed-in user and exposes login, register and logout to the whole app.
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,17 +40,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, []);
 
+  // Sign in and remember the returned user.
   const login = useCallback(async (email: string, password: string) => {
     const me = await authApi.login(email, password);
     setUser(me);
     return me;
   }, []);
 
+  // Create an account; the user still signs in afterwards.
   const register = useCallback(
     async (email: string, password: string, displayName: string) => authApi.register(email, password, displayName),
     [],
   );
 
+  // Sign out; the local user is cleared even if the request fails.
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -61,6 +66,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
+// Read the auth context; must be used inside <AuthProvider>.
 export const useAuth = (): AuthState => {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');

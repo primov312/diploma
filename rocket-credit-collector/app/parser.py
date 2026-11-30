@@ -18,6 +18,7 @@ from datetime import date
 from html.parser import HTMLParser
 
 
+# A post being collected while the HTML is parsed.
 @dataclass
 class _Post:
     date: str
@@ -27,6 +28,7 @@ class _Post:
     comments: list[list[str]] = field(default_factory=list)
 
 
+# Streaming HTML parser that picks out posts, their text and their comments.
 class _ProfileParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -37,6 +39,7 @@ class _ProfileParser(HTMLParser):
         self._comment: list[str] | None = None
         self._skip_depth = 0  # script/style content is never read
 
+    # Open a post, its text paragraph or a comment, and start skipping script/style content.
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: (v or "") for k, v in attrs}
         classes = a.get("class", "").split()
@@ -49,6 +52,7 @@ class _ProfileParser(HTMLParser):
         elif self._post is not None and tag == "li" and "comment" in classes:
             self._comment = []
 
+    # Close whatever element just ended and store a finished post or comment.
     def handle_endtag(self, tag: str) -> None:
         if tag in ("script", "style") and self._skip_depth:
             self._skip_depth -= 1
@@ -61,6 +65,7 @@ class _ProfileParser(HTMLParser):
             self.posts.append(self._post)
             self._post = None
 
+    # Collect text into the current comment or post text.
     def handle_data(self, data: str) -> None:
         if self._skip_depth or self._post is None:
             return
@@ -69,6 +74,7 @@ class _ProfileParser(HTMLParser):
         elif self._in_text:
             self._post.text.append(data)
 
+    # Start a post from the article's data attributes; a bad date marks it for skipping.
     def _new_post(self, attrs: dict[str, str]) -> _Post:
         raw_date = attrs.get("data-date", "")
         try:
@@ -76,10 +82,12 @@ class _ProfileParser(HTMLParser):
         except ValueError:
             iso = ""
             self.skipped += 1
+
         try:
             reactions = max(0, int(attrs.get("data-reactions", "0")))
         except ValueError:
             reactions = 0
+
         location = attrs.get("data-location", "").strip() or None
         return _Post(date=iso, location=location, reactions=reactions)
 
@@ -89,6 +97,7 @@ def parse_profile(html: str, *, max_posts: int, max_text_chars: int) -> tuple[li
     parser = _ProfileParser()
     parser.feed(html)
     parser.close()
+
     posts: list[dict] = []
     skipped = parser.skipped
     for raw in parser.posts:
@@ -97,6 +106,7 @@ def parse_profile(html: str, *, max_posts: int, max_text_chars: int) -> tuple[li
         if len(posts) >= max_posts:
             skipped += 1
             continue
+
         number = len(posts) + 1
         comments = []
         for c in raw.comments[:25]:

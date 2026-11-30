@@ -14,8 +14,10 @@ export default function CreditAcceptance({ application: a }: { application: Appl
   if (!a.quote || (!offered && !a.loanId)) return null;
   const reviewed = a.reviewState === 'APPROVED';
   const retry = `/apply?partner=${a.partnerSlug}&${a.productId ? `product=${a.productId}` : `amount=${usdToHuf(a.requestedAmount)}`}`;
+  // Accept the plan; on success open the new loan's repayments.
   const accept = async () => { const result = await action.run(`accept:${a.id}`, key => paymentsApi.accept(a.id, key)); if (result?.loanId) navigate(`/repayments?loanId=${result.loanId}`); };
   const open = offered && !a.loanId;
+
   return <Card title={a.loanId ? 'Your credit' : 'Repayment plan'} icon="clock" className="mb-6">
     {a.loanId
       ? <Link to={`/repayments?loanId=${a.loanId}`} className="btn-primary">View repayments</Link>

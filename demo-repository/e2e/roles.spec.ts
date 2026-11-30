@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { shot, signIn, signOut } from './support/roles';
 
 /** Live stack: each kind of user lands on its own start page, sees its own navigation and cannot open the others. */
+// The main navigation bar.
 const nav = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Main navigation' });
 
 test('seller lands on /seller and cannot open administrator or customer pages', async ({ page }) => {

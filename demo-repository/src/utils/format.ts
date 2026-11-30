@@ -1,6 +1,7 @@
 /** The backend stores and returns all amounts in USD; the UI shows and accepts HUF. */
 export const USD_TO_HUF = 360;
 
+// Whole-forint HUF formatting in Hungarian style.
 const HUF_FORMATTER = new Intl.NumberFormat('hu-HU', {
   style: 'currency',
   currency: 'HUF',

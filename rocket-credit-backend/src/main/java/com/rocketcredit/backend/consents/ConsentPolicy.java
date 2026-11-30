@@ -16,6 +16,7 @@ import java.util.Map;
 public final class ConsentPolicy {
     public static final String VERSION = "consent-v1";
 
+    /** One consent text and whether credit requests need it. */
     public record Text(ConsentPurpose purpose, String title, boolean requiredForCredit, String text) {
         public String sha256() { return ConsentPolicy.sha256(text); }
     }
@@ -39,15 +40,19 @@ public final class ConsentPolicy {
                             + "pages that allow it in their robots.txt are read. I can withdraw this consent at any time; "
                             + "the stored analysis results and my Facebook connection are then deleted."));
 
+    // Lookup by purpose.
     private static final Map<ConsentPurpose, Text> BY_PURPOSE = TEXTS.stream()
             .collect(java.util.stream.Collectors.toUnmodifiableMap(Text::purpose, t -> t));
 
     private ConsentPolicy() {}
 
+    /** All consent texts in display order. */
     public static List<Text> texts() { return TEXTS; }
 
+    /** The text for one purpose. */
     public static Text text(ConsentPurpose purpose) { return BY_PURPOSE.get(purpose); }
 
+    /** Hex SHA-256 of a text, stored with each consent record. */
     static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));

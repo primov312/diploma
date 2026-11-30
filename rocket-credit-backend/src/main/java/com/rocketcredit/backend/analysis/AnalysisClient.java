@@ -21,9 +21,11 @@ public class AnalysisClient {
     private static final Logger log = LoggerFactory.getLogger(AnalysisClient.class);
     static final String TOKEN_HEADER = "X-Analysis-Token";
 
+    // Short-timeout client for scoring; longer timeout for the AI-backed demo and document analyses.
     private final RestClient http;
     private final RestClient longHttp;
 
+    /** Spring constructor with both HTTP clients. */
     @Autowired
     public AnalysisClient(@Qualifier("analysisRestClient") RestClient analysisRestClient,
                           @Qualifier("analysisLongRestClient") RestClient analysisLongRestClient) {
@@ -31,11 +33,13 @@ public class AnalysisClient {
         this.longHttp = analysisLongRestClient;
     }
 
+    /** Test constructor: one client for every call. */
     AnalysisClient(RestClient analysisRestClient) {
         this.http = analysisRestClient;
         this.longHttp = analysisRestClient;
     }
 
+    /** GET /health of the analysis service. */
     public AnalysisHealth health() {
         try {
             var body = http.get().uri("/health").retrieve().body(AnalysisHealth.class);
@@ -46,6 +50,7 @@ public class AnalysisClient {
         }
     }
 
+    /** Score one feature bundle into a credit decision. */
     public AnalysisDecision score(FeatureBundle bundle) {
         try {
             var body = http.post().uri("/score")
@@ -62,6 +67,7 @@ public class AnalysisClient {
         }
     }
 
+    /** Pure affordability calculation for the given inputs. */
     public AffordabilityResult affordability(AffordabilityRequest request) {
         try {
             var body = http.post().uri("/affordability")
@@ -77,12 +83,14 @@ public class AnalysisClient {
         }
     }
 
+    /** Run a synthetic LOCATION or SOCIAL demo scenario. */
     public JsonNode runDemoAnalysis(String kind, String scenarioId, String declaredDistrict) {
         String route = switch (kind) {
             case "LOCATION" -> "/demo-analysis/location";
             case "SOCIAL" -> "/demo-analysis/social";
             default -> throw new IllegalArgumentException("unsupported demo analysis kind");
         };
+
         try {
             java.util.Map<String, Object> body = new java.util.HashMap<>();
             body.put("scenarioId", scenarioId);
@@ -145,6 +153,7 @@ public class AnalysisClient {
         }
     }
 
+    /** Extract synthetic local costs for one demo district. */
     public JsonNode extractLocalCosts(String districtId) {
         try {
             JsonNode response = longHttp.post().uri("/demo-analysis/local-costs")
@@ -159,6 +168,7 @@ public class AnalysisClient {
         }
     }
 
+    /** Short error description without response bodies (they may contain customer data). */
     private static String describe(Exception e) {
         if (e instanceof RestClientResponseException r) {
             return "HTTP " + r.getStatusCode().value();

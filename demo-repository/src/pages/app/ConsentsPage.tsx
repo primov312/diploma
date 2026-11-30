@@ -6,12 +6,14 @@ import { Card, Loading, Notice, Page } from '../../components/app/Ui';
 import { ConsentText, decidedText } from '../../components/consent/ConsentText';
 import { errorMessage, useApi } from '../../hooks/useApi';
 
+// What changes when each consent is withdrawn.
 const EFFECT_OF_WITHDRAWING: Record<ConsentPurpose, string> = {
   DATA_PROCESSING: 'You will not be able to submit new credit requests. Decisions and repayment plans that already exist stay as a record.',
   AI_ANALYSIS: 'The AI risk estimate and AI-assisted analyses stop. The rules-based decision stays available.',
   DIGITAL_FOOTPRINT: 'Your stored social and location analysis results are deleted and your Facebook connection is removed.',
 };
 
+// One consent with its text, current state and an agree/withdraw switch.
 const ConsentRow = ({ item, busy, onChange }: { item: ConsentItem; busy: boolean; onChange: (granted: boolean) => void }) => {
   const id = `consent-${item.purpose}`;
   return <Card>
@@ -31,11 +33,13 @@ const ConsentRow = ({ item, busy, onChange }: { item: ConsentItem; busy: boolean
   </Card>;
 };
 
+// List of all consents the customer can give or withdraw.
 export default function ConsentsPage() {
   const consents = useApi(() => consentsApi.get(), []);
   const [busy, setBusy] = useState<ConsentPurpose | null>(null);
   const [error, setError] = useState('');
 
+  // Save one consent change and reload the list.
   const change = async (purpose: ConsentPurpose, granted: boolean) => {
     setBusy(purpose); setError('');
     try { await consentsApi.set(purpose, granted); consents.reload(); }

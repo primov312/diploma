@@ -7,6 +7,7 @@ import { Icon } from '../../components/common/Icon';
 import { errorMessage, useApi } from '../../hooks/useApi';
 import { formatCurrency } from '../../utils/format';
 
+// List of the customer's credit applications.
 const ApplicationsPage = () => {
   const list = useApi(() => applicationsApi.list(), []);
   return (

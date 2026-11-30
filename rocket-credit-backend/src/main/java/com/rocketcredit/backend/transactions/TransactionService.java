@@ -21,6 +21,7 @@ public class TransactionService {
         this.partners = partners;
     }
 
+    /** The user's purchases, newest first, optionally for one partner. */
     @Transactional(readOnly = true)
     public List<TransactionDto> listForUser(Long userId, String partnerSlug) {
         List<TransactionEntity> rows;
@@ -43,6 +44,7 @@ public class TransactionService {
         return toDto(t, partner);
     }
 
+    /** Map a purchase and its partner to the DTO. */
     private static TransactionDto toDto(TransactionEntity t, PartnerEntity p) {
         return new TransactionDto(t.getId(),
                 p == null ? null : p.getSlug(), p == null ? null : p.getDisplayName(),

@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+/** Request and response bodies of the consent endpoints. */
 public final class ConsentDtos {
     private ConsentDtos() {}
 
@@ -12,7 +13,9 @@ public final class ConsentDtos {
     public record Item(ConsentPurpose purpose, String title, String text, boolean requiredForCredit,
                        boolean granted, boolean current, String source, OffsetDateTime decidedAt) {}
 
+    /** All consents under the current policy version. */
     public record View(String policyVersion, List<Item> consents) {}
 
+    /** Body of a consent change. */
     public record UpdateRequest(@NotNull Boolean granted) {}
 }

@@ -15,10 +15,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+/** The analysis HTTP client against a mocked server: token header, request body and error mapping. */
 class AnalysisClientTest {
     private MockRestServiceServer server;
     private AnalysisClient client;
 
+    /** Client bound to a mock server. */
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
@@ -27,6 +29,7 @@ class AnalysisClientTest {
                 .defaultHeader(AnalysisClient.TOKEN_HEADER, "s3cret").build());
     }
 
+    /** A complete feature bundle. */
     private static FeatureBundle bundle() {
         return new FeatureBundle(
                 new BigDecimal("300.00"), "USD", new BigDecimal("1500.00"), false,

@@ -1,3 +1,5 @@
+// Response and request shapes of the backend API, shared by every page.
+
 export type Partner = {
   id: number;
   slug: string;
@@ -23,6 +25,7 @@ export type PartnerDetail = Partner & { products: Product[] };
 /** One marketplace entry; the seller is kept because financing limits and history are per seller. */
 export type CatalogItem = Omit<Product, 'fixtureId'> & { partnerSlug: string; partnerName: string; partnerAmountCap: number };
 
+// One purchase from the customer's transaction history.
 export type Transaction = {
   id: number;
   partnerSlug: string;
@@ -35,6 +38,7 @@ export type Transaction = {
   description: string | null;
 };
 
+// Legacy financial profile of the customer.
 export type FinancialProfile = {
   monthlyIncome: number;
   monthlyExpenses: number;
@@ -45,6 +49,7 @@ export type FinancialProfile = {
   accountAgeMonths: number;
 };
 
+// The customer's declared income, housing and expenses.
 export type FinancialInputs = {
   revision: number;
   monthlyNetIncome: number | null;
@@ -65,6 +70,7 @@ export type HousingSituation = FinancialInputs['housingSituation'];
 export type ExpenseMode = FinancialInputs['expenseMode'];
 
 
+// Latest affordability estimate, per partner.
 export type AffordabilityPartner = { slug: string; cap: number; possibleAmount: number | null };
 export type AffordabilityEstimate = {
   status: 'READY' | 'UPDATING' | 'UNAVAILABLE' | 'ERROR';
@@ -83,6 +89,7 @@ export type AffordabilityEstimate = {
   stale: boolean;
   localCostContext?: MonthlyLivingCosts | null;
 };
+// One monthly point of the affordability history chart.
 export type AffordabilityHistoryPoint = {
   month: string;
   calculatedAt: string | null;
@@ -92,6 +99,7 @@ export type AffordabilityHistoryPoint = {
   policyVersion: string | null;
   dataSource: string | null;
 };
+// A background analysis job and its state.
 export type AnalysisJob = {
   id: number;
   state: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SUPERSEDED';
@@ -101,23 +109,27 @@ export type AnalysisJob = {
   completedAt: string | null;
 };
 export type RecalculationAccepted = { status: number; jobId: number };
+// The customer's saved address and its verification state.
 export type Address = {
   available: boolean; revision: number; countryCode: string | null; city: string | null;
   districtId: string | null; postalCode: string | null; street: string | null;
   building: string | null; unit: string | null; verificationStatus: 'UNVERIFIED' | 'VERIFIED_DEMO' | 'NEEDS_REVIEW' | 'MISMATCH';
   verifiedAt: string | null;
 };
+// Synthetic local cost figures for a demo district.
 export type DistrictCost = {
   districtId: string; displayName: string; city: string; countryCode: string; datasetVersion: string;
   monthlyRent: number; monthlyGroceries: number; citySalaryMonthly: number; salaryBasis: 'GROSS' | 'NET';
   currency: string; sourceLabel: string; observedAt: string; synthetic: boolean;
 };
+// Result of the AI local-cost extraction.
 export type LocalCostExtraction = {
   status: 'EXTRACTED' | 'AI_UNAVAILABLE'; districtId: string; datasetVersion: string; dataSource: string;
   analysisMode: 'FIXTURE' | 'AI'; provider: string; modelVersion: string | null; promptVersion: string;
   monthlyRent: number | null; monthlyGroceries: number | null; citySalaryMonthly: number | null;
   salaryBasis: string | null; currency: string; evidencePassages: string[];
 };
+// Address, housing and monthly living-cost requests and results.
 export type AddressSaveRequest = { expectedRevision: number; countryCode: string; city: string; districtId: string; postalCode: string; street: string; building: string; unit: string | null };
 export type AddressSaveResult = { address: Address; generation: number; recalculationJobId: number };
 export type HousingVerificationStatus = 'VERIFIED_DEMO' | 'NEEDS_REVIEW' | 'MISMATCH';
@@ -144,9 +156,11 @@ export type MonthlyLivingCosts = {
   rentApplies?: boolean; housingSituation?: string; addressRevision?: number; verificationStatus?: string; recalculationJobId?: number;
 };
 export type MonthlyCostDraft = { apartmentSize: string; rentSharers: number; groceryQuantities?: Record<string, string>; otherSpending?: string; postalCode?: string; expectedRevision?: number; refreshDataset?: boolean };
+// Demo signal (location / social) settings and reports.
 export type DemoSignalSettings = { locationEnabled: boolean; socialEnabled: boolean; permissionGeneration: number };
 export type DemoSignalReport = Record<string, unknown>;
 
+// Estimated price of one venue category in a district.
 export type LocationVisitPricing = {
   districtId: string;
   category: 'GROCERY' | 'LIBRARY' | 'GYM' | 'CAFE' | 'STARBUCKS';
@@ -162,6 +176,7 @@ export type LocationVisitPricing = {
   evidence: { channel: string; components?: { id: string; description: string; price: string; sourceUrl: string }[] };
 };
 
+// Pricing context attached to a location report.
 export type LocationReportPricing = {
   available: boolean;
   method: string;
@@ -172,6 +187,7 @@ export type LocationReportPricing = {
   sourceUrl?: string;
   currency?: 'HUF';
 };
+// Facebook connection and consent state.
 export type SocialConnection = { configured: boolean; connected: boolean; provider: string | null; displayName: string | null; connectedAt: string | null; expiresAt: string | null };
 export type ConsentPurpose = 'DATA_PROCESSING' | 'AI_ANALYSIS' | 'DIGITAL_FOOTPRINT';
 export type ConsentItem = {
@@ -181,9 +197,11 @@ export type ConsentItem = {
 export type ConsentView = { policyVersion: string; consents: ConsentItem[] };
 export type DemoSignalRun = { jobId: number; state: string; report: DemoSignalReport | null };
 
+// Credit decision outcome and AI usage.
 export type DecisionStatus = 'APPROVED' | 'REJECTED' | 'REVIEW';
 export type AiStatus = 'NOT_REQUESTED' | 'UNAVAILABLE' | 'APPLIED';
 
+// Score, weight and explanation of one decision factor.
 export type Factor = {
   score: number | null;
   weight: number;
@@ -191,6 +209,7 @@ export type Factor = {
   details: Record<string, number | string | boolean | null>;
 };
 
+// A credit application with its decision and explanation.
 export type Application = {
   quote?: import('./payments').CreditQuote | null;
   loanId?: number | null;
@@ -224,6 +243,7 @@ export type Application = {
   reviewApprovedAmount?: number | null;
 };
 
+// Request body for submitting a credit application.
 export type SubmitApplication = {
   quoteId: number;
   partnerSlug: string;

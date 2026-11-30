@@ -5,6 +5,7 @@ import { Card, Empty, Loading, Notice, Page } from '../../components/app/Ui';
 import { DataTable, Money, Pager, Pill, Td, dateTime, termText } from '../../components/app/Staff';
 import { errorMessage, useApi } from '../../hooks/useApi';
 
+// Orders per page.
 const SIZE = 20;
 
 /** Financed orders of the seller's own partner. No customer name, e-mail or financial data is ever sent here. */
@@ -14,6 +15,7 @@ const SellerOrdersPage = () => {
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
   const orders = useApi(() => sellerApi.orders({ status, from, to, page, size: SIZE }), [status, from, to, page]);
+
   const filter = (set: (v: string) => void) => (value: string) => { set(value); setPage(0); };
 
   return <Page title="Financed orders" subtitle="Each order is a credit Rocket Credit opened when a customer accepted an offer at your store.">

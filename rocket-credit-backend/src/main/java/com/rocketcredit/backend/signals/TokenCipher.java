@@ -18,6 +18,7 @@ public class TokenCipher {
     private final SecretKeySpec key;
     private final SecureRandom random = new SecureRandom();
 
+    /** Derive the AES key from the configured secret. */
     public TokenCipher(SocialProperties props) {
         String material = props.tokenKey().isBlank() ? props.metaAppSecret() : props.tokenKey();
         try {
@@ -28,6 +29,7 @@ public class TokenCipher {
         }
     }
 
+    /** Encrypt with a random IV; returns base64(IV + ciphertext). */
     public String encrypt(String plain) {
         try {
             byte[] iv = new byte[IV_BYTES];
@@ -41,6 +43,7 @@ public class TokenCipher {
         }
     }
 
+    /** Decrypt a value produced by encrypt(). */
     public String decrypt(String encoded) {
         try {
             ByteBuffer buf = ByteBuffer.wrap(Base64.getDecoder().decode(encoded));

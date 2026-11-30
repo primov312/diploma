@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+/** REST endpoints for the customer's housing situation. */
 @RestController
 public class HousingController {
     private final HousingService housing;
@@ -19,11 +20,13 @@ public class HousingController {
         this.housing = housing;
     }
 
+    /** Current housing situation and the last change attempt. */
     @GetMapping("/api/me/housing")
     public HousingDtos.Current current(@AuthenticationPrincipal AuthenticatedUser user) {
         return housing.current(user.getId());
     }
 
+    /** Change the housing situation; requires a supporting document image. */
     @PostMapping(value = "/api/me/housing/verifications", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public HousingDtos.Result change(@AuthenticationPrincipal AuthenticatedUser user,
                                      @RequestParam int expectedRevision,

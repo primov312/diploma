@@ -1,4 +1,6 @@
 import { api } from './client';
+
+// Money values arrive as decimal strings so no precision is lost.
 export type Money = string;
 export type TermUnit = 'WEEK' | 'MONTH';
 export type SchedulePart = { sequence: number; periodStart: string; dueDate: string; principal: Money; interest: Money; total: Money };
@@ -13,12 +15,18 @@ export type Loan = { id: number; applicationId: number; principal: Money; annual
 export type SettlementQuote = { id: number; loanId: number; principal: Money; interest: Money; waivedInterest: Money; total: Money; expiresAt: string };
 export type PaymentResult = { balance: Money; currency: string; loanId?: number; purchaseId?: number; entryId?: number };
 export type WalletChart = { openingBalance: Money; closingBalance?: Money; points: { date: string; balance: Money }[]; flows: { date: string; topUps: Money; purchases: Money; repayments: Money }[] };
+
+// Build a URL query string, leaving out empty values.
 export const queryString = (filters: Record<string, string | number | undefined>) => {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== '') params.set(key, String(value)); });
   return params.toString();
 };
+
+// POST helper with an optional idempotency key.
 const post = <T>(path: string, body: unknown, key?: string) => api<T>(path, { method: 'POST', body, idempotencyKey: key });
+
+// Wallet, purchases, credit quotes, repayments and early settlement.
 export const paymentsApi = {
   wallet: () => api<Wallet>('/api/wallet'),
   chart: (range: string) => api<WalletChart>(`/api/wallet/chart?range=${range}`),

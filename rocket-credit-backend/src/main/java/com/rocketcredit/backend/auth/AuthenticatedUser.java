@@ -34,11 +34,13 @@ public class AuthenticatedUser implements UserDetails {
         this.enabled = enabled;
     }
 
+    // Database id and role of the signed-in user.
     public Long getId() { return id; }
     public Role getRole() { return role; }
     /** The seller's partner; null for customers and administrators. */
     public Long getPartnerId() { return partnerId; }
 
+    // UserDetails contract; the authority is ROLE_<role>.
     @Override public String getUsername() { return email; }
     @Override public String getPassword() { return passwordHash; }
     @Override public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -49,6 +51,7 @@ public class AuthenticatedUser implements UserDetails {
     @Override public boolean isCredentialsNonExpired() { return true; }
     @Override public boolean isEnabled() { return enabled; }
 
+    /** Never includes the password hash. */
     @Override
     public String toString() {
         return "AuthenticatedUser{id=" + id + ", role=" + role + "}"; // never the email or hash in logs

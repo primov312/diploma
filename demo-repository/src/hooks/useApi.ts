@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client';
 
+// Loading, error or ready state of one request.
 export type ApiState<T> =
   | { status: 'loading'; data?: undefined; error?: undefined }
   | { status: 'error'; error: ApiError | Error; data?: undefined }
@@ -29,6 +30,7 @@ export function useApi<T>(request: () => Promise<T>, deps: unknown[]): ApiState<
   return { ...state, reload };
 }
 
+// User-facing text for a failed request; a 401 means the session has ended.
 export const errorMessage = (error: Error): string =>
   error instanceof ApiError && error.status === 401
     ? 'Your session has ended. Please sign in again.'

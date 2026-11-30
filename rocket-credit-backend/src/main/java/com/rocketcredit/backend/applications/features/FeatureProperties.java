@@ -13,6 +13,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "rocket.features")
 public record FeatureProperties(CreditApplicationEntity.PreparationMode mode, int poolSize, int queueCapacity,
                                 Duration deadline) {
+    /** Validate the settings at startup. */
     public FeatureProperties {
         if (mode == null) mode = CreditApplicationEntity.PreparationMode.SEQUENTIAL;
         if (poolSize <= 0) poolSize = 3;

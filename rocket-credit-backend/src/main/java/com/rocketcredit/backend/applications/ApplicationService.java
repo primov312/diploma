@@ -71,12 +71,16 @@ public class ApplicationService {
         this.jdbc = jdbc;
     }
 
+    /** Validate, prepare features, score and save one application; an idempotent retry returns the saved one. */
     public ApplicationDtos.ApplicationDto submit(Long userId, ApplicationDtos.SubmitRequest req, String key) {
+        // A retry with the same idempotency key returns the application saved by the first attempt.
         var replay=ledger.replay(userId,key,"APPLICATION",req);
         if(replay!=null)return getForUser(userId,((Number)replay.get("applicationId")).longValue());
+
         // 0) the customer must have agreed to the processing; the AI estimate needs its own consent
         consents.require(userId, ConsentPurpose.DATA_PROCESSING);
         if (req.useAi()) consents.require(userId, ConsentPurpose.AI_ANALYSIS);
+
         // 1) validate and resolve partner / product / amount on the server
         PartnerEntity partner = com.rocketcredit.backend.partners.Availability.require(partners.findBySlug(req.partnerSlug())
                 .orElseThrow(() -> ApiException.badRequest("UNKNOWN_PARTNER", "Unknown partner")));
@@ -110,6 +114,7 @@ public class ApplicationService {
         AnalysisDecision decision = analysis.score(bundle);
 
         // 4) save request + snapshot + result atomically
+
         final ProductEntity resolvedProduct = product;
         final BigDecimal resolvedAmount = amount;
         final java.util.Map<String, Object> consentSnapshot = consents.snapshot(userId);
@@ -124,6 +129,8 @@ public class ApplicationService {
                     throw ApiException.conflict("INPUTS_CHANGED", "Financial information changed during review. Refresh the estimate and submit again.");
                 }
             }
+
+            // Save the decision together with the quote, snapshot and consents in force.
             var e = new CreditApplicationEntity();
             e.setQuoteId(quote.id());
             e.setUserId(userId);
@@ -147,14 +154,17 @@ public class ApplicationService {
             return Map.<String,Object>of("applicationId",savedId);
         });
 
+
         return getForUser(userId,((Number)operation.get("applicationId")).longValue());
     }
 
+    /** Serialize a value to JSON. */
     private String toJson(Object value) {
         try { return objectMapper.writeValueAsString(value); }
         catch (com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException(ex); }
     }
 
+    /** The consents stored with an application. */
     private Map<String, Object> consentOf(Long applicationId) {
         var rows = jdbc.queryForList("SELECT consent_snapshot::text AS c FROM credit_applications WHERE id=?", applicationId);
         if (rows.isEmpty() || rows.getFirst().get("c") == null) return null;
@@ -162,6 +172,7 @@ public class ApplicationService {
         catch (com.fasterxml.jackson.core.JsonProcessingException ex) { throw new IllegalStateException(ex); }
     }
 
+    /** All applications of a customer, newest first. */
     @Transactional(readOnly = true)
     public List<ApplicationDtos.ApplicationDto> listForUser(Long userId) {
         Map<Long, PartnerEntity> partnerById = partners.findAll().stream()
@@ -183,11 +194,13 @@ public class ApplicationService {
         return toDto(a, partner, product, true);
     }
 
+    /** Build the DTO; also works out whether the customer can still accept the offer. */
     ApplicationDtos.ApplicationDto toDto(CreditApplicationEntity a, PartnerEntity partner, ProductEntity product,
                                                 boolean withSnapshot) {
         var quote=a.getQuoteId()==null?null:quotes.get(a.getUserId(),a.getQuoteId());
         var loans=jdbc.queryForList("SELECT id FROM loans WHERE application_id=?",a.getId());
         Long loanId=loans.isEmpty()?null:((Number)loans.getFirst().get("id")).longValue();
+
         var review=review(a);
         boolean humanApproved=review!=null && "APPROVED".equals(review.get("outcome"));
         boolean canAccept=quote!=null && loanId==null && (a.getDecisionStatus()==CreditApplicationEntity.DecisionStatus.APPROVED || humanApproved);
@@ -196,8 +209,10 @@ public class ApplicationService {
             if(humanApproved)quotes.validateReviewed(a.getUserId(),quote,(BigDecimal)review.get("approved_amount"));
             else quotes.validate(a.getUserId(),quote,true);
         }catch(ApiException ex){canAccept=false;unavailable=ex.getMessage();}
+
         String reviewState=a.getDecisionStatus()!=CreditApplicationEntity.DecisionStatus.REVIEW ? null
                 : review==null ? "OPEN" : (String)review.get("outcome");
+
         return new ApplicationDtos.ApplicationDto(
                 a.getId(),
                 partner == null ? null : partner.getSlug(),

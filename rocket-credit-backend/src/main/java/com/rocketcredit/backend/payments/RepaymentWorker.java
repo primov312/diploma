@@ -10,14 +10,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.util.UUID;
 
+/** Background jobs: collect due installments from wallet balances and check wallet totals. */
 @Component
 public class RepaymentWorker {
     private static final Logger log=LoggerFactory.getLogger(RepaymentWorker.class);
     private final JdbcTemplate jdbc;private final PaymentLedger ledger;private final PaymentService payments;
     private final AffordabilityJobs jobs;private final TransactionTemplate tx;private final boolean enabled;
+
     public RepaymentWorker(JdbcTemplate jdbc,PaymentLedger ledger,PaymentService payments,AffordabilityJobs jobs,TransactionTemplate tx,@Value("${rocket.payments.collection-enabled:true}") boolean enabled) {
         this.jdbc=jdbc;this.ledger=ledger;this.payments=payments;this.jobs=jobs;this.tx=tx;this.enabled=enabled;
     }
+
+    /** For each user with an active loan: refresh obligations, then pay due installments while the balance allows. */
     @Scheduled(fixedDelayString="${rocket.payments.poll-delay:60000}",initialDelayString="${rocket.payments.poll-delay:60000}")
     public void poll() {
         if(!enabled)return;
@@ -33,6 +37,8 @@ public class RepaymentWorker {
             catch(ApiException e){if("INSUFFICIENT_FUNDS".equals(e.getCode()))break;throw e;}
         }catch(Exception e){log.warn("Repayment collection for user {} failed: {}",user,e.getClass().getSimpleName());}
     }
+
+    /** Log wallets whose balance does not equal the sum of their entries. */
     @Scheduled(fixedDelayString="${rocket.payments.reconciliation-delay:3600000}")
     public void reconcile() {
         Long mismatches=jdbc.queryForObject("SELECT count(*) FROM wallet_accounts w WHERE w.balance<>(SELECT COALESCE(sum(amount),0) FROM wallet_entries e WHERE e.user_id=w.user_id)",Long.class);

@@ -13,6 +13,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 /** V17 on an empty database and on data written by V1 to V16, each in its own database of the test server. */
 class MigrationTest extends AbstractIntegrationTest {
 
+    /** A new empty database on the test server. */
     private DriverManagerDataSource freshDatabase() {
         String name = "migration_" + UUID.randomUUID().toString().substring(0, 8);
         testJdbc.execute("CREATE DATABASE " + name);
@@ -20,6 +21,7 @@ class MigrationTest extends AbstractIntegrationTest {
         return new DriverManagerDataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
+    /** Flyway migrating up to the given version. */
     private static Flyway flyway(DriverManagerDataSource ds, String target) {
         var config = Flyway.configure().dataSource(ds).locations("classpath:db/migration");
         if (target != null) config.target(target);

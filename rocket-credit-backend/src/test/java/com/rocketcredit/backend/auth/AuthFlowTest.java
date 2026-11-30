@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 
+/** Accounts, sessions and CSRF protection. */
 class AuthFlowTest extends AbstractIntegrationTest {
 
     @Autowired UserRepository users;

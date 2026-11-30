@@ -1,5 +1,8 @@
 /** @type {import('tailwindcss').Config} */
+// One neutral grey scale reused for both `gray` and `secondary`.
 const neutrals = {50:'#F1F4F8',100:'#E8EDF3',200:'#D4DDE7',300:'#B6C4D3',400:'#71849A',500:'#526278',600:'#526278',700:'#35506E',800:'#1D2B3F',900:'#13243B'};
+
+// Theme: Source Sans 3 everywhere, a muted navy palette and no shadows.
 export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: { extend: {

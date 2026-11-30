@@ -35,6 +35,7 @@ class ApplicationFlowTest extends AbstractIntegrationTest {
 
     private static final String DEMO_PASSWORD = "rocket-demo-123";
 
+    /** A mocked analysis decision. */
     private static AnalysisDecision decision(String status, String score, String possible, List<String> reasons) {
         return new AnalysisDecision(status, new BigDecimal(score), new BigDecimal(possible), "USD", reasons,
                 Map.of("profile", new AnalysisDecision.Factor(1.0, 0.4, List.of(), Map.of()),
@@ -43,11 +44,13 @@ class ApplicationFlowTest extends AbstractIntegrationTest {
                 "rules-v1", false, "NOT_REQUESTED", null, Map.of());
     }
 
+    /** By default the mocked analysis approves. */
     @BeforeEach
     void defaultDecision() {
         when(analysis.score(any())).thenReturn(decision("APPROVED", "0.9130", "1500.00", List.of()));
     }
 
+    /** Number of saved applications visible to the session. */
     private int rowHistoryCount(MockHttpSession session) throws Exception {
         var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
         var rows=mapper.readTree(mvc.perform(get("/api/transactions").session(session)).andReturn().getResponse().getContentAsString());
@@ -56,6 +59,7 @@ class ApplicationFlowTest extends AbstractIntegrationTest {
         return count;
     }
 
+    /** Application POST with a fresh quote, CSRF and an idempotency key. */
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder applicationRequest(String body, MockHttpSession session) throws Exception {
         var mapper=new com.fasterxml.jackson.databind.ObjectMapper();
         String request=body;
@@ -208,6 +212,7 @@ class ApplicationFlowTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.possibleAmount").value(600.00));   // suggestion, not an offer
     }
 
+    /** User id of a demo persona. */
     private Long userId(String who) {
         return users.findByEmail(who + "@demo.rocket.local").orElseThrow().getId();
     }

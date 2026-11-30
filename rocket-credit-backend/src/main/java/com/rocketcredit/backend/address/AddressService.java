@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Saves customer addresses as revisions and checks uploaded address documents. */
 @Service
 public class AddressService {
     private final JdbcTemplate jdbc;
@@ -34,9 +35,11 @@ public class AddressService {
     private final AnalysisClient analysis;
     private final Path evidenceDirectory;
     private final TransactionTemplate transactions;
+
     /** SHA-256 of demo-repository/src/assets/sample-address-card-riley.png; it is checked like any other upload. */
     private static final String PREPARED_CARD_SHA256 = "1f4e3b44df56c1d17fee529e0f0592c1fd234537acccee5ca05c4d7b7e3918ed";
     private static final List<String> ADDRESS_DETAILS = List.of("addressee", "postalCode", "street", "building");
+
     public AddressService(JdbcTemplate jdbc, ObjectMapper mapper, FinancialInputsService financialInputs,
                           AnalysisClient analysis,
                           @Value("${rocket.address.evidence-directory:${java.io.tmpdir}/rocket-credit-private}") Path evidenceDirectory,
@@ -51,6 +54,7 @@ public class AddressService {
         this.transactions = transactions;
     }
 
+    /** Synthetic cost figures for every demo district. */
     @Transactional(readOnly = true)
     public List<AddressDtos.District> districts() {
         return jdbc.query("""
@@ -63,12 +67,14 @@ public class AddressService {
                 """, AddressService::district);
     }
 
+    /** Ask the analysis service to read local costs for one district. */
     public JsonNode researchLocalCosts(String districtId) {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM demo_districts WHERE district_id=?", Integer.class, districtId);
         if (count == null || count != 1) throw ApiException.badRequest("UNSUPPORTED_DISTRICT", "Choose a district from the supported catalog.");
         return analysis.extractLocalCosts(districtId);
     }
 
+    /** The current address revision with its latest verification status. */
     @Transactional(readOnly = true)
     public AddressDtos.Current current(long userId) {
         List<AddressDtos.Current> found = jdbc.query("""
@@ -88,6 +94,7 @@ public class AddressService {
         return found.isEmpty() ? new AddressDtos.Current(false, 0, null, null, null, null, null, null, null, "UNVERIFIED", null) : found.getFirst();
     }
 
+    /** Save a new address revision (optimistic lock on the revision) and queue a recalculation. */
     @Transactional
     public AddressDtos.SaveResult save(long userId, AddressDtos.SaveRequest request) {
         financialInputs.current(userId);
@@ -98,6 +105,7 @@ public class AddressService {
         if (currentRevision != request.expectedRevision()) {
             throw ApiException.conflict("REVISION_CONFLICT", "Address changed in another session. Reload before saving.");
         }
+
         var resolved = monthlyCosts.postalCode(request.postalCode().trim());
         String districtId = resolved.path("districtId").asText();
         if (request.districtId() != null && !request.districtId().isBlank() && !districtId.equals(request.districtId())) {
@@ -106,6 +114,8 @@ public class AddressService {
         if (!"Budapest".equalsIgnoreCase(request.city()) || !"HU".equalsIgnoreCase(request.countryCode())) {
             throw ApiException.badRequest("UNSUPPORTED_CITY", "Only Budapest, Hungary is supported.");
         }
+
+        // Store the new revision and make it current.
         int revision = currentRevision + 1;
         jdbc.update("""
                 INSERT INTO user_address_revisions (user_id, revision, country_code, city, district_id,
@@ -117,12 +127,14 @@ public class AddressService {
                 ON CONFLICT (user_id) DO UPDATE SET current_revision=EXCLUDED.current_revision,
                     generation=user_address_state.generation+1
                 """, userId, revision);
+
         long generation = scheduleRecalculation(userId, revision);
         long jobId = jdbc.queryForObject("SELECT id FROM affordability_jobs WHERE user_id=? AND generation=?",
                 Long.class, userId, generation);
         return new AddressDtos.SaveResult(current(userId), generation, jobId);
     }
 
+    /** Validate an uploaded PNG/JPEG, send it to the analysis service and record the outcome. */
     public AddressDtos.Verification verifyUpload(long userId, int addressRevision, MultipartFile image) {
         if (image == null || image.isEmpty() || image.getSize() > 5L * 1024 * 1024) {
             throw ApiException.badRequest("INVALID_EVIDENCE", "Upload a PNG or JPEG image up to 5 MB.");
@@ -170,11 +182,13 @@ public class AddressService {
         return claim;
     }
 
+    /** Record the outcome inside a transaction. */
     private AddressDtos.Verification recordUploadVerification(long userId, int revision, String fileId,
                                                                String digest, JsonNode extraction) throws Exception {
         return transactions.execute(status -> recordUploadVerificationLocked(userId, revision, fileId, digest, extraction));
     }
 
+    /** Turn the analysis result into VERIFIED_DEMO, MISMATCH or NEEDS_REVIEW and store it with its evidence. */
     private AddressDtos.Verification recordUploadVerificationLocked(long userId, int revision, String fileId,
                                                                      String digest, JsonNode extraction) {
         jdbc.queryForObject("SELECT generation FROM financial_input_state WHERE user_id=? FOR UPDATE", Long.class, userId);
@@ -185,9 +199,12 @@ public class AddressService {
                 rs.getString("city"), rs.getString("district_id"), rs.getString("postal_code"),
                 rs.getString("street"), rs.getString("building"), rs.getString("unit")), userId);
         if (addresses.isEmpty()) throw ApiException.badRequest("ADDRESS_REQUIRED", "Save a living address before verification.");
+
         AddressValue address = addresses.getFirst();
         if (address.revision() != revision) throw ApiException.conflict("REVISION_CONFLICT", "The address changed while the document was reviewed.");
         String districtName = jdbc.queryForObject("SELECT display_name FROM demo_districts WHERE district_id=?", String.class, address.districtId());
+
+        // Decide the outcome from the per-detail probabilities.
         String outcome, finding;
         if (!DocumentChecks.extracted(extraction)) {
             outcome = "NEEDS_REVIEW"; finding = DocumentChecks.uncheckedReason(extraction);
@@ -204,26 +221,31 @@ public class AddressService {
                     : checked.anyContradicted() ? "The name or address on the document does not match your account"
                     : "Not every detail could be confirmed on the document";
         }
+
         List<String> checks = List.of(
                 "PNG or JPEG file signature validated; temporary copy removed after processing",
                 finding,
                 "An automatic document check is not proof of authenticity or physical residence");
+
         String scenario = PREPARED_CARD_SHA256.equals(digest) ? "prepared-address-card-v1" : "user-upload";
         String dataSource = PREPARED_CARD_SHA256.equals(digest) ? "SYNTHETIC" : "USER_UPLOAD";
         String evidenceJson = toJson(Map.of(
                 "fileId", fileId, "sha256", digest, "temporaryCopyDeleted", true,
                 "extraction", extraction == null ? mapper.createObjectNode() : extraction,
                 "checks", checks));
+
         Long verificationId = jdbc.queryForObject("""
                 INSERT INTO address_verifications (user_id, address_revision, status, scenario_id, checks, evidence, data_source)
                 VALUES (?, ?, ?, ?, ?::jsonb, ?::jsonb, ?) RETURNING id
         """, Long.class, userId, revision, outcome, scenario, toJson(checks), evidenceJson, dataSource);
+
         long jobId = 0;
         long generation = scheduleRecalculation(userId, revision);
         jobId = jdbc.queryForObject("SELECT id FROM affordability_jobs WHERE user_id=? AND generation=?", Long.class, userId, generation);
         return new AddressDtos.Verification(verificationId, revision, outcome, scenario, dataSource, checks, OffsetDateTime.now(), jobId);
     }
 
+    /** Detect PNG or JPEG from the file signature; null for anything else. */
     static String detectMime(byte[] bytes) {
         if (bytes.length >= 8 && bytes[0] == (byte) 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G'
                 && bytes[4] == 0x0D && bytes[5] == 0x0A && bytes[6] == 0x1A && bytes[7] == 0x0A) return "image/png";
@@ -232,6 +254,7 @@ public class AddressService {
     }
 
 
+    /** Bump the finance generation and queue an affordability job for it. */
     private long scheduleRecalculation(long userId, int addressRevision) {
         Long generation = jdbc.queryForObject("UPDATE financial_input_state SET generation=generation+1 WHERE user_id=? RETURNING generation",
                 Long.class, userId);
@@ -241,16 +264,20 @@ public class AddressService {
         return generation;
     }
 
+    /** Trimmed value, or null for a blank one. */
     private static String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
+    /** Serialize a value to JSON for a jsonb column. */
     private String toJson(Object value) {
         try { return mapper.writeValueAsString(value); }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
     }
 
+    /** One stored address revision. */
     private record AddressValue(int revision, String countryCode, String city, String districtId,
                                 String postalCode, String street, String building, String unit) {}
 
+    /** Map a district row to its DTO. */
     private static AddressDtos.District district(ResultSet rs, int row) throws SQLException {
         return new AddressDtos.District(rs.getString("district_id"), rs.getString("display_name"),
                 rs.getString("city"), rs.getString("country_code"), rs.getString("dataset_version"),

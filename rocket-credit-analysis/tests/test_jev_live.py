@@ -16,10 +16,12 @@ from tests.jev_support import asset
 
 pytestmark = pytest.mark.skipif(not os.environ.get("ANALYSIS_TYPESAFE_API_KEY"),
                                 reason="set ANALYSIS_TYPESAFE_API_KEY to call the real TypeSafe API")
+# Riley's saved details, as printed on the prepared samples.
 RILEY_ADDRESS = ClaimedAddress(addressee="Riley Review", postalCode="1051", street="Minta utca", building="12")
 RILEY_HOME = ClaimedHousing(housingSituation="OWNER", holder="Riley Review", postalCode="1051", street="Minta utca", building="12")
 
 
+# AI mode; the API key comes from the environment.
 def settings() -> Settings:
     return Settings(demo_provider_mode="AI")
 
@@ -28,6 +30,7 @@ def test_live_social_and_local_costs():
     repetitive = analyze_social("repetitive", settings())
     assert repetitive.status == "COMPLETE", "social analysis fell back; see the 'ai call failed' log line"
     assert {"PROMOTIONAL_CONTENT", "LOW_TOPIC_VARIETY"} & {f.label for f in repetitive.findings}
+
     assert extract_local_costs("budapest-xi", settings()).status == "EXTRACTED"
 
 
@@ -35,6 +38,7 @@ def test_live_address_document():
     result = extract_address_image(asset("sample-address-card-riley.png"), "image/png", RILEY_ADDRESS, settings())
     assert result.status == "EXTRACTED" and result.documentType == "ADDRESS_DOCUMENT"
     assert all(p >= jev.CONFIRM for p in result.fieldChecks.values()), result.fieldChecks
+
     wrong = extract_address_image(asset("sample-address-card-riley.png"), "image/png",
                                   RILEY_ADDRESS.model_copy(update={"postalCode": "1239"}), settings())
     assert wrong.fieldChecks["postalCode"] <= 0.15, wrong.fieldChecks

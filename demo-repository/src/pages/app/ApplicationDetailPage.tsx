@@ -11,16 +11,19 @@ import { cn } from '../../utils/cn';
 import { formatCurrency, usdToHuf } from '../../utils/format';
 import { AI_STATUS_TEXT, FACTOR_LABEL, STATUS_TEXT, isBudgetNote, reasonText } from '../../utils/reasons';
 
+// Heading text for each decision status.
 const HERO: Record<string, string> = {
   APPROVED: 'border-success-100 bg-success-50',
   REJECTED: 'border-error-100 bg-error-50',
   REVIEW: 'border-warning-100 bg-warning-50',
 };
 
+// One credit decision: outcome, reasons, factors, human review and the repayment plan.
 const ApplicationDetailPage = () => {
   const { id } = useParams();
   const app = useApi(() => applicationsApi.get(id!), [id]);
 
+  // Loading and error states (a 404 means the application is not the user's or does not exist).
   if (app.status === 'loading') return <Page title="Decision"><Loading /></Page>;
   if (app.status === 'error') {
     const notFound = app.error instanceof ApiError && app.error.status === 404;
@@ -32,6 +35,7 @@ const ApplicationDetailPage = () => {
 
   const a = app.data;
   const status = STATUS_TEXT[a.decisionStatus];
+  // Budget notes are shown apart from the reasons for the decision.
   const reasons = a.reasons.filter((code) => !isBudgetNote(code));
   const notes = a.reasons.filter(isBudgetNote);
   const lowerSuggestion = a.decisionStatus === 'REJECTED' && a.possibleAmount > 0 && a.possibleAmount < a.requestedAmount;

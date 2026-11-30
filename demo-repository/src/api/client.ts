@@ -11,12 +11,14 @@
  *   cannot apply a change twice. A 403 FORBIDDEN_ROLE is never retried. (AI-assisted (Claude), 2026; reviewed by the author.)
  */
 
+// Error body the backend sends for non-2xx responses.
 export type ApiErrorBody = {
   error: string;
   message: string;
   fields?: Record<string, string>;
 };
 
+// Thrown for any non-2xx response; carries the HTTP status, error code and field errors.
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -30,15 +32,18 @@ export class ApiError extends Error {
   }
 }
 
+// Cookie and header names for Spring Security's CSRF protection.
 const CSRF_COOKIE = 'XSRF-TOKEN';
 const CSRF_HEADER = 'X-XSRF-TOKEN';
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+// Read one cookie value by name.
 const readCookie = (name: string): string | null => {
   const match = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`));
   return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
 };
 
+// Return the CSRF token, fetching a new one when missing or when `fresh` is set.
 const ensureCsrfToken = async (fresh = false): Promise<string> => {
   const existing = readCookie(CSRF_COOKIE);
   if (existing && !fresh) return existing;
@@ -46,6 +51,7 @@ const ensureCsrfToken = async (fresh = false): Promise<string> => {
   return readCookie(CSRF_COOKIE) ?? '';
 };
 
+// Parse an error body; undefined when the response is not JSON.
 const readError = async (response: Response): Promise<Partial<ApiErrorBody> | undefined> => {
   try {
     return (await response.json()) as ApiErrorBody;
@@ -54,6 +60,7 @@ const readError = async (response: Response): Promise<Partial<ApiErrorBody> | un
   }
 };
 
+// Optional settings for one API call.
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -61,11 +68,13 @@ type RequestOptions = {
   idempotencyKey?: string;
 };
 
+// Send a JSON request and return the parsed response; retries once on a stale CSRF token.
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+
   const send = async (freshToken: boolean) => {
     if (MUTATING.has(method)) headers[CSRF_HEADER] = await ensureCsrfToken(freshToken);
     return fetch(path, {
@@ -89,6 +98,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   return (await response.json()) as T;
 }
 
+// Upload one image together with extra form fields (multipart), with the same CSRF retry.
 export async function apiMultipart<T>(path: string, file: File, fields: Record<string, string>): Promise<T> {
   const form = new FormData();
   form.append('image', file);
@@ -97,6 +107,7 @@ export async function apiMultipart<T>(path: string, file: File, fields: Record<s
     method: 'POST', credentials: 'same-origin', body: form,
     headers: { Accept: 'application/json', [CSRF_HEADER]: await ensureCsrfToken(freshToken) },
   });
+
   let response = await send(false);
   let body = response.ok ? undefined : await readError(response);
   if (response.status === 403 && body?.error === 'CSRF_INVALID') {

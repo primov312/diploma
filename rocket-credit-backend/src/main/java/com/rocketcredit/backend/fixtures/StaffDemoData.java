@@ -107,14 +107,18 @@ public class StaffDemoData {
         return users.saveAndFlush(new UserEntity(email, passwordHash, name, role));
     }
 
+    /** Create the synthetic orders customer and its financed orders (quote, application, loan, schedule, purchase). */
     private void seedOrders(String passwordHash) {
         // A normal customer account (wallet, starter data); the demo password is set like the personas'.
         long user = registration.register(ORDERS_EMAIL, "unused-" + System.nanoTime(), "Synthetic Orders Demo").getId();
         jdbc.update("UPDATE users SET password_hash = ? WHERE id = ?", passwordHash, user);
         long generation = jdbc.queryForObject("SELECT generation FROM financial_input_state WHERE user_id = ?", Long.class, user);
         LocalDate today = LocalDate.now(RepaymentCalculator.ZONE);
+
         for (int i = 0; i < ORDERS.size(); i++) {
+            // Each order follows the same path as a real one: quote → application → loan → installments → purchase.
             Order o = ORDERS.get(i);
+
             var product = jdbc.queryForMap("SELECT id, partner_id, price, name FROM products WHERE fixture_id = ?", o.product());
             long partner = ((Number) product.get("partner_id")).longValue();
             long productId = ((Number) product.get("id")).longValue();
@@ -122,6 +126,7 @@ public class StaffDemoData {
             LocalDate start = today.minusDays(o.daysAgo());
             OffsetDateTime at = start.atTime(11, 0).atZone(RepaymentCalculator.ZONE).toOffsetDateTime().withOffsetSameInstant(ZoneOffset.UTC);
             var schedule = pricing.calculate(price, o.unit(), o.count(), start);
+
             long quote = jdbc.queryForObject("""
                     INSERT INTO credit_quotes(user_id, partner_id, product_id, principal, term_unit, installment_count, annual_rate,
                         pricing_version, generation, start_date, expires_at, schedule, created_at)
@@ -172,12 +177,14 @@ public class StaffDemoData {
         jdbc.update("UPDATE loans SET status = 'SETTLED_EARLY', version = version + 1, closed_at = ? WHERE id = ?", at.plusMinutes(1), loan);
     }
 
+    /** Insert a completed payment operation row for the ledger. */
     private long operation(long user, String type, String key, OffsetDateTime at) {
         return jdbc.queryForObject("""
                 INSERT INTO financial_operations(user_id, operation_type, idempotency_key, fingerprint, result, created_at)
                 VALUES (?, ?, ?, '{"source":"SYNTHETIC_SELLER_FIXTURE"}', '{}'::jsonb, ?) RETURNING id""", Long.class, user, type, key, at);
     }
 
+    /** Serialize a value to JSON. */
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); }
         catch (JsonProcessingException e) { throw new IllegalStateException(e); }

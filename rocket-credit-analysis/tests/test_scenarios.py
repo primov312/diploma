@@ -22,6 +22,7 @@ from app.rules.combiner import combine
 
 OBSERVED = "2026-09-19T10:00:00Z"
 
+# Persona profiles and their partner histories, as derived by the backend from the demo fixtures.
 AVERY = {
     "profile": {"accountAgeMonths": 30, "profileComplete": True, "emailVerified": True},
     "finance": {"monthlyIncome": "4500.00", "monthlyExpenses": "2500.00", "monthlyObligations": "300.00"},
@@ -52,9 +53,11 @@ CASEY_STREAMBOX = {"partnerOrders12m": 10, "partnerAvgOrderValue": "9.99", "part
 CASEY_MARKETHUB = {"partnerOrders12m": 4, "partnerAvgOrderValue": "104.00", "partnerRefundRate": 0.0,
                    "partnerOnTimeRatio": 1.0, "partnerTenureMonths": 5, "totalOrders12m": 17}
 
+# Partner credit caps used by the demo stores.
 CAPS = {"streambox": "600.00", "markethub": "1500.00", "threadly": "800.00"}
 
 
+# Build a score request for a persona at one partner store.
 def request(person, history, partner, amount, use_ai=False):
     return ScoreRequest(requestedAmount=Decimal(amount), partnerCap=Decimal(CAPS[partner]), useAi=use_ai,
                         observedAt=OBSERVED, profile=person["profile"], finance=person["finance"], history=history)

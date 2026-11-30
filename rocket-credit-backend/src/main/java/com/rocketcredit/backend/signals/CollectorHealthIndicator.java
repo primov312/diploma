@@ -18,6 +18,7 @@ public class CollectorHealthIndicator implements HealthIndicator {
         this.client = client;
     }
 
+    /** UP with the collector's format when it answers, DOWN otherwise. */
     @Override
     public Health health() {
         try {

@@ -18,13 +18,16 @@ public class PaymentDemoFixtures implements ApplicationRunner {
     public static final String EMAIL="repayments@demo.rocket.local";
     private final RegistrationService registration;private final UserRepository users;private final JdbcTemplate jdbc;
     private final PaymentLedger ledger;private final PaymentService payments;private final RepaymentCalculator pricing;private final AffordabilityJobs jobs;
+
     public PaymentDemoFixtures(RegistrationService registration,UserRepository users,JdbcTemplate jdbc,PaymentLedger ledger,PaymentService payments,RepaymentCalculator pricing,AffordabilityJobs jobs){
         this.registration=registration;this.users=users;this.jdbc=jdbc;this.ledger=ledger;this.payments=payments;this.pricing=pricing;this.jobs=jobs;
     }
+    /** Create the synthetic repayment demo customer with one active loan and a small balance. */
     @Override @Transactional public void run(ApplicationArguments args) {
         if(users.findByEmail(EMAIL).isPresent())return;
         long user=registration.register(EMAIL,"rocket-demo-123","Synthetic Repayment Demo").getId();
         ledger.ensure(user);long generation=ledger.lock(user);
+        // A 300 USD loan that started two months ago: quote, application, loan, installments and purchase.
         long partner=jdbc.queryForObject("SELECT id FROM partners WHERE slug='markethub'",Long.class);
         var start=ledger.today().minusMonths(2);var schedule=pricing.calculate(new BigDecimal("300"),"MONTH",6,start);
         long quote=jdbc.queryForObject("""

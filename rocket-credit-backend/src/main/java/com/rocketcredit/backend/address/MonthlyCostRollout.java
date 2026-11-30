@@ -13,10 +13,12 @@ public class MonthlyCostRollout {
     private final MonthlyCostResolver costs;
     private final AffordabilityJobs jobs;
     private final TransactionTemplate transactions;
+
     public MonthlyCostRollout(JdbcTemplate jdbc, MonthlyCostResolver costs, AffordabilityJobs jobs, TransactionTemplate transactions) {
         this.jdbc = jdbc; this.costs = costs; this.jobs = jobs; this.transactions = transactions;
     }
 
+    /** Every few seconds, give up to 25 addressed users a default cost profile and a fresh calculation when theirs is missing or outdated. */
     @Scheduled(initialDelayString = "${rocket.monthly-costs.rollout-delay:3000}", fixedDelayString = "${rocket.monthly-costs.rollout-delay:3000}")
     public void initialize() {
         if (costs.activeDataset() == null) return;
@@ -27,6 +29,7 @@ public class MonthlyCostRollout {
                     OR j.local_cost_context IS NULL OR j.local_cost_context->>'methodVersion' IS DISTINCT FROM 'automatic-living-costs-v1'
                 ORDER BY a.user_id LIMIT 25
                 """, (rs, row) -> rs.getLong(1));
+        // Lock each user's financial state, re-check, then recalculate.
         for (Long user : users) transactions.executeWithoutResult(status -> {
             jdbc.queryForObject("SELECT generation FROM financial_input_state WHERE user_id=? FOR UPDATE", Long.class, user);
             var state = jdbc.queryForMap("""

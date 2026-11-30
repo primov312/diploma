@@ -7,11 +7,13 @@ import com.rocketcredit.backend.common.ApiException;
 public final class Availability {
     private Availability() {}
 
+    /** 409 when the partner has been switched off. */
     public static PartnerEntity require(PartnerEntity partner) {
         if (!partner.isActive()) throw ApiException.conflict("PARTNER_UNAVAILABLE", "This store is not offering credit at the moment.");
         return partner;
     }
 
+    /** 409 when the product has been switched off. */
     public static ProductEntity require(ProductEntity product) {
         if (!product.isActive()) throw ApiException.conflict("PRODUCT_UNAVAILABLE", "This product is no longer available.");
         return product;

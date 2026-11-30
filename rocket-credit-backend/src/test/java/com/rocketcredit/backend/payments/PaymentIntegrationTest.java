@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+/** Wallet, credit acceptance, repayments, settlement, idempotency and concurrency of money operations. */
 @SpringBootTest(properties={"rocket.payments.poll-delay=3600000","rocket.payments.collection-enabled=true","rocket.affordability.poll-delay=3600000"})
 class PaymentIntegrationTest extends AbstractIntegrationTest {
     @Autowired PaymentService payments; @Autowired PaymentLedger ledger; @Autowired CreditQuotes quotes;
@@ -31,6 +32,7 @@ class PaymentIntegrationTest extends AbstractIntegrationTest {
     @Autowired com.rocketcredit.backend.affordability.AffordabilityJobs jobs;
     @MockBean AnalysisClient analysis; @MockBean Clock clock;
     private Instant instant; private long user; private MockHttpSession session;
+    /** Fixed clock and a fresh customer for each test. */
     @BeforeEach void setup() throws Exception {
         instant=Instant.parse("2026-10-09T10:00:00Z");
         when(clock.instant()).thenAnswer(i->instant);when(clock.getZone()).thenReturn(ZoneOffset.UTC);
@@ -38,18 +40,27 @@ class PaymentIntegrationTest extends AbstractIntegrationTest {
         when(analysis.score(any())).thenReturn(new AnalysisDecision("APPROVED",new BigDecimal("0.95"),new BigDecimal("1500"),"USD",List.of(),Map.of(),"rules-v4",false,"NOT_REQUESTED",null,Map.of()));
         String email=uniqueEmail();session=registerAndLogin(email);user=users.findByEmail(email).orElseThrow().getId();ledger.ensure(user);
     }
+
+    /** A random idempotency key. */
     private String key(){return UUID.randomUUID().toString();}
+    /** An approved application with a quote for the given term. */
     private long application(String unit,int n) {
         var quote=quotes.create(user,new CreditQuotes.Request("markethub",null,new BigDecimal("300"),unit,n));
         return applications.submit(user,new ApplicationDtos.SubmitRequest("markethub",new BigDecimal("300"),null,false,quote.id()),key()).id();
     }
+    /** Accept an application and return the loan id. */
     private long loan(String unit,int n){return ((Number)payments.accept(user,application(unit,n),key()).get("loanId")).longValue();}
+    /** The first installment of a loan. */
     private long installment(long loan){return jdbc.queryForObject("SELECT id FROM repayment_installments WHERE loan_id=? AND paid_at IS NULL ORDER BY sequence LIMIT 1",Long.class,loan);}
+    /** Add money to the wallet. */
     private void funded(String amount){payments.topUp(user,key(),new BigDecimal(amount));}
+    /** The balance must equal the sum of wallet entries. */
     private void reconcile(){assertThat(ledger.balance(user)).isEqualByComparingTo(jdbc.queryForObject("SELECT COALESCE(sum(amount),0) FROM wallet_entries WHERE user_id=?",BigDecimal.class,user));}
+    /** Run two calls at the same time and return their outcomes. */
     private List<String> concurrently(Callable<String> first,Callable<String> second) throws Exception {
         try(var pool=Executors.newFixedThreadPool(2)){var a=pool.submit(first);var b=pool.submit(second);return List.of(a.get(30,TimeUnit.SECONDS),b.get(30,TimeUnit.SECONDS));}
     }
+    /** OK, or the error code of an ApiException. */
     private String outcome(Runnable r){try{r.run();return "OK";}catch(ApiException e){return e.getCode();}}
     @Test void topupReplayPurchaseHistoryAndCharts() {
         String key=key();payments.topUp(user,key,new BigDecimal("100"));payments.topUp(user,key,new BigDecimal("100.00"));

@@ -36,6 +36,7 @@ public class DemoFinancialProfileEntity {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt = OffsetDateTime.now();
 
+    // JPA needs a no-argument constructor.
     protected DemoFinancialProfileEntity() {}
 
     public DemoFinancialProfileEntity(Long userId, BigDecimal monthlyIncome, BigDecimal monthlyExpenses,
@@ -50,6 +51,7 @@ public class DemoFinancialProfileEntity {
         this.syntheticSource = syntheticSource;
     }
 
+    // Getters.
     public Long getUserId() { return userId; }
     public BigDecimal getMonthlyIncome() { return monthlyIncome; }
     public BigDecimal getMonthlyExpenses() { return monthlyExpenses; }

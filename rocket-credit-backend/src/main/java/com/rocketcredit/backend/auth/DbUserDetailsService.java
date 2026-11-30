@@ -9,6 +9,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+/** Loads a user by e-mail for Spring Security's password check. */
 @Service
 public class DbUserDetailsService implements UserDetailsService {
     private final JdbcTemplate jdbc;
@@ -17,6 +18,7 @@ public class DbUserDetailsService implements UserDetailsService {
         this.jdbc = jdbc;
     }
 
+    /** Read the user with its role, seller partner and enabled flag. */
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         return jdbc.query("""

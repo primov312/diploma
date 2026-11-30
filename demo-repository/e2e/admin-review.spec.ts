@@ -7,6 +7,7 @@ import { applyAsRiley, shot, signIn, signOut } from './support/roles';
  * sees the result. The approved path stops at the enabled "Accept" button so Riley's seeded history stays
  * unchanged for the other specs; the backend suite covers the acceptance itself.
  */
+// Sign in as the administrator, decide one review with a note, confirm it and sign out.
 async function decide(page: Page, application: number, outcome: 'Approve' | 'Reject', note: string, screenshot?: string) {
   await signIn(page, 'admin@demo.rocket.local', /\/admin$/);
   await page.goto(`/admin/reviews/${application}`);

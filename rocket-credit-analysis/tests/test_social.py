@@ -20,6 +20,7 @@ def test_repetitive_posts_become_code_written_findings_with_real_ids(monkeypatch
     assert by_label["PROMOTIONAL_CONTENT"].evidenceIds == [f"post-{n:02d}" for n in (2, 3, 4, 5, 6, 7)]
     assert by_label["PROMOTIONAL_CONTENT"].confidence == "HIGH" and by_label["GENERIC_COMMENTS"].confidence == "MEDIUM"
     assert report.summary.startswith("The sample shows patterns")
+
     body = calls[0]["body"]
     assert body["model"] == "jev-1.13.0" and calls[0]["headers"]["authorization"] == "Bearer test-key"
     assert len(body["questions"]) == 6 * 3 + 1 and body["questions"]["variety"]["type"] == "score"
@@ -41,6 +42,7 @@ def test_post_text_never_enters_a_question(monkeypatch):
 
 def test_varied_posts(monkeypatch):
     jev_answers(monkeypatch, lambda name, q: score([0.02, 0.08, 0.9]) if name == "variety" else noul(0.05))
+
     report = analyze_social("ordinary", jev_settings())
     assert [(f.label, f.confidence) for f in report.findings] == [("VARIED_TOPICS", "HIGH")]
     assert report.findings[0].evidenceIds == ["post-01", "post-02", "post-03"]
@@ -49,6 +51,7 @@ def test_varied_posts(monkeypatch):
 def test_http_failure_and_missing_key_keep_the_deterministic_metrics(monkeypatch):
     jev_answers(monkeypatch, None, status=401)
     failed = analyze_social("ordinary", jev_settings())
+
     assert failed.status == "AI_UNAVAILABLE" and failed.findings == [] and failed.metrics["postCount"] == 3
     assert analyze_social("ordinary", jev_settings(typesafe_api_key="")).summary.startswith("No AI provider key")
 

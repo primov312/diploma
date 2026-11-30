@@ -8,6 +8,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+/** District and place normalization and report enrichment, without a database. */
 class LocationPricingServiceTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final LocationPricingService pricing = new LocationPricingService(new JdbcTemplate(), mapper);

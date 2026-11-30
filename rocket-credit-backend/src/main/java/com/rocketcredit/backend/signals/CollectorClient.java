@@ -26,6 +26,7 @@ public class CollectorClient {
 
     private final RestClient http;
 
+    /** Uses the collector RestClient with the shared token attached. */
     @Autowired
     public CollectorClient(@Qualifier("collectorRestClient") RestClient collectorRestClient) {
         this.http = collectorRestClient;
@@ -61,6 +62,7 @@ public class CollectorClient {
         }
     }
 
+    /** 503 COLLECTOR_UNAVAILABLE for an unreachable collector. */
     private static ApiException unavailable() {
         return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "COLLECTOR_UNAVAILABLE",
                 "The page reader is not available right now. Try again later.");

@@ -23,6 +23,7 @@ public class CatalogController {
         this.products = products;
     }
 
+    /** Every active product of every active partner. */
     @GetMapping("/api/catalog")
     public List<PartnerDtos.CatalogItem> catalog() {
         Map<Long, PartnerEntity> byId = partners.findAll().stream().filter(PartnerEntity::isActive)

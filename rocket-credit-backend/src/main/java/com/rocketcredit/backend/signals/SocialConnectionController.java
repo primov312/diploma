@@ -34,11 +34,13 @@ public class SocialConnectionController {
         this.connections = connections;
     }
 
+    /** Whether Facebook is configured and connected. */
     @GetMapping("/api/me/social-connection")
     public SocialConnectionDtos.Status status(@AuthenticationPrincipal AuthenticatedUser user) {
         return connections.status(user.getId());
     }
 
+    /** Start the Facebook Login flow; the state value is kept in the session. */
     @PostMapping("/api/me/social-connection/facebook/start")
     public SocialConnectionDtos.StartResponse start(HttpSession session) {
         byte[] bytes = new byte[24];
@@ -56,14 +58,17 @@ public class SocialConnectionController {
                                          @RequestParam(required = false) String state,
                                          @RequestParam(required = false) String error) {
         // The route is public so an expired session gets a friendly redirect (and a login) instead of a bare 401.
+
         if (user == null) return back("session");
         String expected = (String) session.getAttribute(STATE_ATTRIBUTE);
         session.removeAttribute(STATE_ATTRIBUTE);
+
         if (error != null) return back("denied");
         if (expected == null || state == null || code == null
                 || !MessageDigest.isEqual(expected.getBytes(), state.getBytes())) {
             return back("error");
         }
+
         try {
             connections.connect(user.getId(), code);
             return back("connected");
@@ -79,12 +84,14 @@ public class SocialConnectionController {
         }
     }
 
+    /** Disconnect the Facebook account. */
     @DeleteMapping("/api/me/social-connection")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void disconnect(@AuthenticationPrincipal AuthenticatedUser user) {
         connections.disconnect(user.getId());
     }
 
+    /** Redirect to the dashboard Activity tab with the outcome. */
     private static ResponseEntity<Void> back(String outcome) {
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header(HttpHeaders.LOCATION, URI.create(RETURN_PATH + "&social=" + outcome).toString()).build();

@@ -15,11 +15,13 @@ from app.analyses import jev
 from app.settings import Settings
 
 
+# Request body: which demo district to read the costs for.
 class LocalCostRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     districtId: str = Field(..., pattern=r"^budapest-(v|xi|xiii)$")
 
 
+# Extracted costs plus the source passages they came from.
 class LocalCostExtraction(BaseModel):
     status: Literal["EXTRACTED", "AI_UNAVAILABLE"]
     districtId: str
@@ -37,14 +39,17 @@ class LocalCostExtraction(BaseModel):
     evidencePassages: list[str] = Field(default_factory=list)
 
 
+# Synthetic source data per district: (name, rent, groceries, net salary) in USD.
 DATASET_VERSION = "budapest-demo-v1"
 LOCAL_COST_DOCUMENTS = {
     "budapest-v": ("District V", 1000, 350, 2600),
     "budapest-xi": ("District XI", 820, 320, 2600),
     "budapest-xiii": ("District XIII", 760, 310, 2600),
 }
+# Patterns that find the candidate amounts and district names in the source text.
 USD_AMOUNT = re.compile(r"\bUSD \d+\b")
 DISTRICT_NAME = re.compile(r"\bDistrict [IVXL]+\b")
+# The question Jev answers for each amount role.
 ROLES = {
     "monthlyRent": "Which amount in `source` is the monthly rent per person?",
     "monthlyGroceries": "Which amount in `source` is the monthly grocery spending per person?",
@@ -52,24 +57,30 @@ ROLES = {
 }
 
 
+# Return the district's costs: straight from the table in fixture mode, or picked by Jev and checked against the source.
 def extract_local_costs(district_id: str, settings: Settings) -> LocalCostExtraction:
     if district_id not in LOCAL_COST_DOCUMENTS:
         raise ValueError("unknown synthetic district")
+
     district, rent, groceries, salary = LOCAL_COST_DOCUMENTS[district_id]
     source = (
         f"Synthetic source sheet {DATASET_VERSION}. {district}: fictional per-person monthly rent USD {rent}; "
         f"fictional per-person monthly groceries USD {groceries}; fictional city net salary context USD {salary}. "
         "All figures are invented for a diploma demonstration."
     )
+
     base = {"districtId": district_id, "datasetVersion": DATASET_VERSION}
     values = {"monthlyRent": rent, "monthlyGroceries": groceries, "citySalaryMonthly": salary, "salaryBasis": "NET"}
+
     if not jev.ai_mode(settings):
         return LocalCostExtraction(status="EXTRACTED", **base, analysisMode="FIXTURE", provider="FIXTURE", modelVersion=None,
                                    promptVersion="local-costs-fixture-v1", **values, evidencePassages=[source])
+
     ai = {**base, "analysisMode": "AI", "provider": jev.PROVIDER, "modelVersion": settings.typesafe_model,
           "promptVersion": "local-costs-jev-v1"}
     if not jev.configured(settings):
         return LocalCostExtraction(status="AI_UNAVAILABLE", **ai)
+
     try:
         parsed = _pick_values(source, settings)
         valid = parsed["district"].casefold() == district.casefold() and parsed["monthlyRent"] == rent \
@@ -83,6 +94,7 @@ def extract_local_costs(district_id: str, settings: Settings) -> LocalCostExtrac
         return LocalCostExtraction(status="AI_UNAVAILABLE", **ai)
 
 
+# Ask Jev to pick, for each role, one of the amounts and districts found in the source text.
 def _pick_values(source: str, settings: Settings) -> dict:
     amounts = list(dict.fromkeys(USD_AMOUNT.findall(source)))
     districts = list(dict.fromkeys(DISTRICT_NAME.findall(source)))
@@ -94,10 +106,12 @@ def _pick_values(source: str, settings: Settings) -> dict:
     questions["district"] = pick("Which district do the figures in `source` describe?", districts, "`source` names no district.")
     questions["salaryBasis"] = Choice(instructions="Is the salary in `source` stated before or after tax?",
                                       criteria={"GROSS": "Before tax.", "NET": "After tax (net).", jev.NONE: "`source` does not say."})
+
     answers = jev.ask({"source": source}, questions, settings)
     if any(answer.choice == jev.NONE or answer.confidence < jev.MIN_CHOICE for answer in answers.values()):
         jev.log.warning("ai output rejected", extra={"model": settings.typesafe_model, "check": "local-cost-selection"})
         raise ValueError("no confident selection")
+
     clauses = re.split(r"(?<=[;.]) ", source)
     picked = {name: answers[name].choice for name in ROLES}
     return {"district": answers["district"].choice, "salaryBasis": answers["salaryBasis"].choice,

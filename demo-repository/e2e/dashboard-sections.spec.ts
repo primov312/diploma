@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { formatCurrency } from '../src/utils/format';
 import { agreeToFootprint } from './support/consent';
 
+// Create a fresh customer account and land on the dashboard.
 async function register(page: Page, name = 'Dashboard Tester') {
   await page.goto('/register');
   await page.getByLabel('Name').fill(name);
@@ -11,6 +12,7 @@ async function register(page: Page, name = 'Dashboard Tester') {
   await expect(page).toHaveURL(/\/account-dashboard$/);
 }
 
+// Dashboard tabs: [section id, link label, heading shown on the tab].
 const sectionLinks = [
   ['budget', 'Budget', 'Income and housing'],
   ['activity', 'Activity', 'Where you spend time'],

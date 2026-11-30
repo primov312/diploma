@@ -15,10 +15,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+/** The collector HTTP client against a mocked server: token, posts and error mapping. */
 class CollectorClientTest {
     private MockRestServiceServer server;
     private CollectorClient client;
 
+    /** Client bound to a mock server. */
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
@@ -27,6 +29,7 @@ class CollectorClientTest {
                 .defaultHeader(CollectorClient.TOKEN_HEADER, "s3cret").build());
     }
 
+    /** Call collect() and return the expected ApiException. */
     private ApiException failure(String address) {
         var thrown = org.junit.jupiter.api.Assertions.assertThrows(ApiException.class, () -> client.collect(address));
         server.verify();

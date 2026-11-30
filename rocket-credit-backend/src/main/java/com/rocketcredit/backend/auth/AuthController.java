@@ -61,6 +61,7 @@ public class AuthController {
         this.securityContextRepository = securityContextRepository;
     }
 
+    /** Create a customer account with its synthetic starter data. */
     @PostMapping("/auth/register")
     public ResponseEntity<UserDto> register(@Valid @RequestBody AuthRequests.Register body) {
         var user = registrationService.register(body.email(), body.password(), body.displayName());
@@ -68,6 +69,7 @@ public class AuthController {
         return ResponseEntity.created(URI.create("/api/me")).body(UserDto.from(user));
     }
 
+    /** Check the password and start a session. */
     @PostMapping("/auth/login")
     public ResponseEntity<UserDto> login(@Valid @RequestBody AuthRequests.Login body,
                                          HttpServletRequest request, HttpServletResponse response) {
@@ -92,6 +94,7 @@ public class AuthController {
         return ResponseEntity.ok(userService.view(principal.getId()));
     }
 
+    /** End the session. */
     @PostMapping("/auth/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response,
                                        @AuthenticationPrincipal AuthenticatedUser principal) {
@@ -100,11 +103,13 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    /** The signed-in user. */
     @GetMapping("/me")
     public UserDto me(@AuthenticationPrincipal AuthenticatedUser principal) {
         return userService.view(principal.getId());
     }
 
+    /** Issue a CSRF token (also sets the XSRF-TOKEN cookie). */
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken token) {
         return Map.of("headerName", token.getHeaderName(), "token", token.getToken());

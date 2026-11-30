@@ -9,15 +9,18 @@ from pathlib import Path
 from catalog_data import PRODUCTS
 
 
+# Where the migration is written and the brand names shown for each demo partner.
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "rocket-credit-backend/src/main/resources/db/migration/V7__expanded_demo_catalog.sql"
 PARTNERS = {"streambox": "Netflix", "markethub": "Amazon", "threadly": "Zara"}
 
 
+# Quote a value as an SQL string literal.
 def literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+# Build the migration SQL: new product columns, partner names, then an upsert of every product.
 def main() -> None:
     lines = [
         "-- Academic demo catalog. Keep existing partner/product IDs and internal slugs stable.",
@@ -28,6 +31,7 @@ def main() -> None:
         "ALTER TABLE products ADD COLUMN image_alt VARCHAR(250);",
         "",
     ]
+    # Rename the demo partners.
     for slug, name in PARTNERS.items():
         lines.append(f"UPDATE partners SET display_name = {literal(name)} WHERE slug = {literal(slug)};")
     lines.append("")
@@ -38,6 +42,7 @@ def main() -> None:
             + " WHERE fixture_id LIKE " + literal(f"%-{slug}-%")
             + " AND description = " + literal(f"Demo purchase at {old_name}") + ";"
         )
+    # One upsert of every catalog product.
     lines.extend(["", "INSERT INTO products (partner_id, fixture_id, name, price, description, category, image_path, image_alt)",
                   "SELECT p.id, c.fixture_id, c.name, c.price, c.description, c.category, c.image_path, c.image_alt", "FROM (VALUES"])
     rows = []
@@ -48,6 +53,7 @@ def main() -> None:
         rows.append("  (" + ", ".join([literal(values[0]), literal(values[1]), literal(values[2]), price,
                                     *[literal(v) for v in values[3:]]]) + ")")
     lines.append(",\n".join(rows))
+    # Make the new columns required once every row has a value.
     lines.extend([
         ") AS c(partner_slug, fixture_id, name, price, description, category, image_path, image_alt)",
         "JOIN partners p ON p.slug = c.partner_slug",
@@ -62,6 +68,7 @@ def main() -> None:
         "ALTER TABLE products ALTER COLUMN image_alt SET NOT NULL;",
         "",
     ])
+
     TARGET.write_text("\n".join(lines), encoding="utf-8")
     print(f"Wrote {TARGET} with {len(PRODUCTS)} products")
 

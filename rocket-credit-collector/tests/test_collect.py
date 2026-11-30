@@ -8,6 +8,7 @@ from app.main import app, get_settings
 from app.parser import parse_profile
 from app.settings import Settings
 
+# Settings for the tests: no token, two allowed hosts.
 SETTINGS = Settings(shared_secret="", allowed_hosts="demo.test,localhost")
 
 
@@ -16,6 +17,7 @@ def demo_client() -> TestClient:
     return TestClient(app, base_url="http://localhost", follow_redirects=False)
 
 
+# Run a call that must fail and return its error code.
 def code_of(call) -> str:
     with pytest.raises(CollectError) as info:
         call()
@@ -68,10 +70,12 @@ def test_unknown_page_is_a_fetch_failure():
 
 # --- hostile or broken responses ---------------------------------------------------------------------------
 
+# An HTTP client that answers every request with the given handler.
 def mock_client(handler) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=False)
 
 
+# Handler that serves robots.txt and a page with the given status, type and body.
 def page_handler(status=200, content_type="text/html; charset=utf-8", body=b"", robots=404):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/robots.txt":

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/** REST endpoints for reading and changing the customer's consents. */
 @RestController
 public class ConsentController {
     private final ConsentService consents;
@@ -18,11 +19,13 @@ public class ConsentController {
         this.consents = consents;
     }
 
+    /** All consents with their texts and the customer's current choices. */
     @GetMapping("/api/me/consents")
     public ConsentDtos.View view(@AuthenticationPrincipal AuthenticatedUser user) {
         return consents.view(user.getId());
     }
 
+    /** Give or withdraw one consent. */
     @PutMapping("/api/me/consents/{purpose}")
     public ConsentDtos.View update(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable ConsentPurpose purpose,
                                    @Valid @RequestBody ConsentDtos.UpdateRequest body) {

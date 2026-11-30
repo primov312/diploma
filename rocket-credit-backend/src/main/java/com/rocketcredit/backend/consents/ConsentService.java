@@ -26,10 +26,12 @@ public class ConsentService {
         this.events = events;
     }
 
+    /** The newest recorded decision for one purpose; it counts only under the current policy version. */
     private record State(boolean granted, String policyVersion, String source, OffsetDateTime decidedAt) {
         boolean effective() { return granted && ConsentPolicy.VERSION.equals(policyVersion); }
     }
 
+    /** The newest decision per purpose for a user. */
     private Map<ConsentPurpose, State> states(long userId) {
         Map<ConsentPurpose, State> result = new EnumMap<>(ConsentPurpose.class);
         jdbc.query("""
@@ -43,6 +45,7 @@ public class ConsentService {
         return result;
     }
 
+    /** All purposes with texts and the user's current state. */
     @Transactional(readOnly = true)
     public ConsentDtos.View view(long userId) {
         var states = states(userId);
@@ -55,6 +58,7 @@ public class ConsentService {
         return new ConsentDtos.View(ConsentPolicy.VERSION, items);
     }
 
+    /** True when the user has a valid grant for the purpose. */
     public boolean has(long userId, ConsentPurpose purpose) {
         State s = states(userId).get(purpose);
         return s != null && s.effective();
@@ -68,11 +72,13 @@ public class ConsentService {
         }
     }
 
+    /** Record a grant. */
     @Transactional
     public ConsentDtos.View grant(long userId, ConsentPurpose purpose) {
         return record(userId, purpose, true, "USER");
     }
 
+    /** Record a withdrawal and tell other modules to erase data collected under it. */
     @Transactional
     public ConsentDtos.View withdraw(long userId, ConsentPurpose purpose) {
         var view = record(userId, purpose, false, "USER");
@@ -111,6 +117,7 @@ public class ConsentService {
         return result;
     }
 
+    /** Insert a new consent record unless it repeats the current one, then return the updated view. */
     private ConsentDtos.View record(long userId, ConsentPurpose purpose, boolean granted, String source) {
         State current = states(userId).get(purpose);
         // Repeating the same decision under the same wording adds nothing to the audit trail.

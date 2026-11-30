@@ -11,10 +11,12 @@ import { errorMessage, useApi } from '../../hooks/useApi';
 import { cn } from '../../utils/cn';
 import { formatCurrency } from '../../utils/format';
 
+// Products shown per "show more" step.
 const PAGE = 24;
 /** Each seller's catalog forms one department; the finer product categories become a second row. */
 const DEPARTMENTS: Record<string, string> = { streambox: 'Entertainment', threadly: 'Fashion', markethub: 'Electronics & home' };
 const department = (item: CatalogItem) => DEPARTMENTS[item.partnerSlug] ?? item.partnerName;
+// Sort options and their comparators.
 const SORTS: Record<string, { label: string; compare: (a: CatalogItem, b: CatalogItem) => number }> = {
   popular: { label: 'Recommended', compare: () => 0 },
   priceAsc: { label: 'Price: low to high', compare: (a, b) => a.price - b.price },
@@ -37,9 +39,11 @@ const MarketplacePage = () => {
   const dept = params.get('department') ?? 'All';
   const category = params.get('category') ?? 'All';
   const sort = SORTS[params.get('sort') ?? ''] ? params.get('sort')! : 'popular';
+  // The product being paid for, when ?pay= is set.
   const items = catalog.status === 'ready' ? catalog.data : [];
   const paying = items.find((item) => item.id === Number(params.get('pay')));
 
+  // Change one URL parameter; a new filter starts the list from the top again.
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value); else next.delete(key);
@@ -47,6 +51,7 @@ const MarketplacePage = () => {
     if (key !== 'pay') setLimit(PAGE);
   };
 
+  // Filter options and the products that match the search, department and category.
   const departments = useMemo(() => ['All', ...new Set(items.map(department))], [items]);
   const categories = useMemo(() => ['All', ...new Set(items.filter((item) => department(item) === dept).map((item) => item.category))], [items, dept]);
   const visible = useMemo(() => {

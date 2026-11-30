@@ -11,6 +11,7 @@ public record AnalysisProperties(
         Duration connectTimeout,
         Duration readTimeout
 ) {
+    /** Validate the configured values at startup. */
     public AnalysisProperties {
         if (baseUrl == null || baseUrl.isBlank()) baseUrl = "http://localhost:8000";
         if (sharedSecret == null) sharedSecret = "";

@@ -3,6 +3,7 @@ import { FlowSteps } from '../components/common/FlowSteps';
 import PaymentCalculator from '../components/PaymentCalculator';
 import { useAuth } from '../auth/AuthContext';
 
+// Public landing page with the payment calculator and the flow steps.
 const HomePage = () => {
   const { user } = useAuth();
   return <div className="page-shell space-y-10">

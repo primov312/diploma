@@ -8,16 +8,20 @@ import ActivityHistory from '../../components/payments/ActivityHistory';
 import WalletCharts from '../../components/payments/WalletCharts';
 import { formatHuf, hufToUsd } from '../../utils/format';
 
+// Preset top-up amounts in HUF.
 const QUICK_AMOUNTS = [10_000, 25_000, 50_000];
 
+// Wallet balance, top-up form and balance charts.
 export default function BalancePage() {
   const wallet = useFinancial(paymentsApi.wallet);
   const [range, setRange] = useState('30d'), [amount, setAmount] = useState(''), [done, setDone] = useState(false);
   const chart = useFinancial(() => paymentsApi.chart(range), [range]);
   const action = usePaymentAction();
+  // Only return to marketplace paths after a top-up.
   const [params] = useSearchParams();
   const candidate = params.get('returnTo');
   const returnTo = candidate?.startsWith('/marketplace') && !candidate.includes('\\') ? candidate : null;
+
   const usd = hufToUsd(Number(amount));
   const w = wallet.data;
   const shortfall = w && Number(w.nextPayment ?? 0) > Number(w.balance) ? Number(w.nextPayment) - Number(w.balance) : 0;

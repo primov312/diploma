@@ -19,6 +19,7 @@ public class RegistrationService {
         this.starterData = starterData;
     }
 
+    /** Create the user and its starter data. */
     @Transactional
     public UserEntity register(String email, String password, String displayName) {
         UserEntity user = userService.register(email, password, displayName);

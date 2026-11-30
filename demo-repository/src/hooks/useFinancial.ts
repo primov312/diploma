@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 
+// Tell every useFinancial hook on the page to reload its data.
 export const financialChanged = () => window.dispatchEvent(new Event('financial-changed'));
+
 /** Retains displayed data during background refresh; ignores responses from earlier filters. */
 export function useFinancial<T>(request: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<Error>();
   const latest = useRef(request); latest.current = request;
   const reload = useCallback(() => financialChanged(), []);
+
+  // Refresh every 30 s, on window focus, after payments, and when the tab becomes visible again.
   useEffect(() => {
     let alive = true, sequence = 0;
     setData(undefined); setError(undefined);
@@ -26,6 +30,7 @@ export function useFinancial<T>(request: () => Promise<T>, deps: unknown[] = [])
   }, deps);
   return { data, error, reload, loading: !data && !error };
 }
+
 /** Reuse a key after uncertain network failures; a new user intent gets a new key. */
 export function usePaymentAction() {
   const intent = useRef<{ signature: string; key: string }>();

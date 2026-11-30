@@ -1,7 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 import type { Application, FinancialInputs, MonthlyLivingCosts } from '../../src/api/types';
 
+// Fake the whole backend API in the browser with in-memory state, so UI tests run without a server.
 export async function mockCustomerApi(page: Page, signedIn = true, options: { consented?: boolean } = {}) {
+  // In-memory data the fake API serves and changes.
   let authenticated = signedIn;
   let user = { id: 1, email: 'customer@example.test', displayName: 'Alex Customer', createdAt: '2026-01-01T12:00:00Z', role: 'CUSTOMER' as const };
   const partners = [
@@ -27,6 +29,7 @@ export async function mockCustomerApi(page: Page, signedIn = true, options: { co
   const quotes: import('../../src/api/payments').CreditQuote[] = [];
   const reports: Record<string, Record<string, unknown>[]> = { LOCATION: [], SOCIAL: [] };
   const requests: {path:string;body:Record<string, unknown>}[] = [];
+
   // Restrict to API URLs: a broad **/api/** pattern also matches Vite source modules.
   await page.route(/\/api\//, async route => {
     const url = new URL(route.request().url());

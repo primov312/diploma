@@ -25,6 +25,7 @@ class FeatureModeEqualityTest extends AbstractIntegrationTest {
 
     private static final OffsetDateTime OBSERVED = OffsetDateTime.of(2026, 9, 19, 12, 0, 0, 0, ZoneOffset.UTC);
 
+    /** Context for a demo persona at a partner. */
     private FeatureProviders.Context ctx(String who, String partner) {
         Long userId = users.findByEmail(who + "@demo.rocket.local").orElseThrow().getId();
         Long partnerId = partners.findBySlug(partner).orElseThrow().getId();

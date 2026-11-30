@@ -9,9 +9,11 @@ import { STATUS_TEXT } from '../../utils/reasons';
 /** The seller's own partner only; the server takes the partner from the session. */
 const SellerOverviewPage = () => {
   const overview = useApi(() => sellerApi.overview(), []);
+
   if (overview.status === 'loading') return <Page title="Seller overview"><Loading /></Page>;
   if (overview.status === 'error') return <Page title="Seller overview"><Notice tone="error">{errorMessage(overview.error)}</Notice></Page>;
   const o = overview.data;
+  // Tallest bar of the 30-day order chart.
   const max = Math.max(1, ...o.last30Days.map((d) => d.orders));
   return <Page title={`${o.partner.name} overview`}
     subtitle="Credit requests and financed orders at your store. Customers appear only as anonymous references."

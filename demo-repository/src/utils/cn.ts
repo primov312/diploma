@@ -1,3 +1,4 @@
+// Values accepted by cn(): strings, numbers, falsy values, {class: condition} maps and nested arrays.
 type ClassDictionary = Record<string, boolean | null | undefined>;
 
 export type ClassValue =
@@ -9,9 +10,11 @@ export type ClassValue =
   | ClassDictionary
   | ClassValue[];
 
+// True for a {className: condition} object.
 const isDictionary = (value: ClassValue): value is ClassDictionary =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+// Join CSS class names, skipping falsy values (a small clsx-style helper).
 export const cn = (...inputs: ClassValue[]): string => {
   const classes: string[] = [];
 

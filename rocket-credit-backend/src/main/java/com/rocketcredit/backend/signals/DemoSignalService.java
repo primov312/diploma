@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Runs the location and social analyses as jobs and stores their reports. */
 @Service
 public class DemoSignalService {
     private final JdbcTemplate jdbc;
@@ -47,6 +48,7 @@ public class DemoSignalService {
     /** Scenario ID that makes the collector read one allowed public page the user named. */
     public static final String PUBLIC_PAGE_SCENARIO = "public-page";
 
+    /** Current demo settings. */
     public DemoSignalDtos.Settings settings(long userId) {
         return tx.execute(status -> {
             ensure(userId);
@@ -54,24 +56,30 @@ public class DemoSignalService {
         });
     }
 
+    /** Kept for older clients; leaves both demos enabled. */
     public DemoSignalDtos.Settings update(long userId, DemoSignalDtos.UpdateRequest request) {
         // Keep the existing endpoint compatible with older clients; both demos are always enabled.
         return settings(userId);
     }
 
+    /** Run without a source URL. */
     public DemoSignalDtos.RunAccepted run(long userId, String kind, String scenarioId) {
         return run(userId, kind, scenarioId, null);
     }
 
+    /** Run one analysis: deduplicate identical fixture runs, call the analysis service, then store the report. */
     public DemoSignalDtos.RunAccepted run(long userId, String kind, String scenarioId, String sourceUrl) {
         // Digital footprint signals are collected and analysed only after the customer agreed to it.
         consents.require(userId, ConsentPurpose.DIGITAL_FOOTPRINT);
+
         boolean page = "SOCIAL".equals(kind) && PUBLIC_PAGE_SCENARIO.equals(scenarioId);
         if (page && (sourceUrl == null || sourceUrl.isBlank())) {
             throw ApiException.badRequest("SOURCE_URL_REQUIRED", "Enter the address of the public page to read.");
         }
+
         boolean live = "SOCIAL".equals(kind) && LIVE_SCENARIO.equals(scenarioId);
         var pricingDataset = "LOCATION".equals(kind) ? locationPricing.activeDataset() : null;
+        // Find an identical earlier run, or create a new job.
         RunJob job = tx.execute(status -> {
             ensure(userId);
             var settings = settingsLocked(userId);
@@ -95,6 +103,7 @@ public class DemoSignalService {
         });
         if (job.existing()) return existingResult(userId, job.id());
 
+        // The analysis runs outside the transaction; the report is stored only if the permissions did not change meanwhile.
         try {
             String declaredDistrict = jdbc.query("""
                     SELECT d.display_name FROM user_address_state s
@@ -119,6 +128,7 @@ public class DemoSignalService {
                 if ("LOCATION".equals(kind)) { finances.current(userId); affordabilityJobs.recalculate(userId); }
                 return new DemoSignalDtos.RunAccepted(job.id(), "SUCCEEDED", report);
             });
+        // Map failures to clear API errors and mark the job failed.
         } catch (FacebookClient.TokenRejectedException e) {
             fail(job.id(), "SOCIAL_RECONNECT_REQUIRED");
             throw ApiException.conflict("SOCIAL_RECONNECT_REQUIRED", "Facebook no longer accepts the saved login. Reconnect your account.");
@@ -135,6 +145,7 @@ public class DemoSignalService {
         }
     }
 
+    /** Read the owner's posts from the connected Facebook account and analyse them. */
     private JsonNode runLive(long userId) {
         String token = connections.token(userId)
                 .orElseThrow(() -> ApiException.badRequest("SOCIAL_NOT_CONNECTED", "Connect your Facebook account before analyzing it."));
@@ -152,17 +163,20 @@ public class DemoSignalService {
         return report;
     }
 
+    /** The posts array from a collector response. */
     private static List<JsonNode> collectedPosts(JsonNode collected) {
         List<JsonNode> posts = new java.util.ArrayList<>();
         collected.path("posts").forEach(posts::add);
         return posts;
     }
 
+    /** Mark a job failed with a code. */
     private void fail(long jobId, String code) {
         tx.executeWithoutResult(status -> jdbc.update(
                 "UPDATE analysis_jobs SET state='FAILED', failure_code=?, completed_at=now() WHERE id=? AND state='RUNNING'", code, jobId));
     }
 
+    /** Stored reports of one kind, newest first. */
     public List<JsonNode> reports(long userId, String kind) {
         return jdbc.query("""
                 SELECT report::text FROM demo_signal_reports WHERE user_id=? AND kind=?
@@ -170,6 +184,7 @@ public class DemoSignalService {
                 """, (rs, row) -> readReport(rs.getString(1)), userId, kind);
     }
 
+    /** The result of an earlier identical run. */
     private DemoSignalDtos.RunAccepted existingResult(long userId, long jobId) {
         List<JsonNode> reports = jdbc.query("SELECT report::text FROM demo_signal_reports WHERE user_id=? AND job_id=?",
                 (rs, row) -> readReport(rs.getString(1)), userId, jobId);
@@ -177,19 +192,23 @@ public class DemoSignalService {
         return new DemoSignalDtos.RunAccepted(jobId, state, reports.isEmpty() ? null : reports.getFirst());
     }
 
+    /** Create the settings row if missing. */
     private void ensure(long userId) {
         jdbc.update("INSERT INTO demo_signal_settings (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING", userId);
     }
 
+    /** Parse a stored report. */
     private JsonNode readReport(String json) {
         try { return mapper.readTree(json); }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }
     }
 
+    /** Lock and read the settings row. */
     private DemoSignalDtos.Settings settingsLocked(long userId) {
         return jdbc.queryForObject("SELECT location_enabled, social_enabled, permission_generation FROM demo_signal_settings WHERE user_id=? FOR UPDATE",
                 (rs, row) -> new DemoSignalDtos.Settings(rs.getBoolean(1), rs.getBoolean(2), rs.getLong(3)), userId);
     }
 
+    /** A claimed or reused job. */
     private record RunJob(long id, long permissionGeneration, boolean existing) {}
 }

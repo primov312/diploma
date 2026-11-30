@@ -45,6 +45,7 @@ public class TransactionEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
+    // JPA needs a no-argument constructor.
     protected TransactionEntity() {}
 
     public TransactionEntity(Long userId, Long partnerId, String fixtureId, BigDecimal amount,
@@ -59,6 +60,7 @@ public class TransactionEntity {
         this.description = description;
     }
 
+    // Getters.
     public Long getId() { return id; }
     public Long getUserId() { return userId; }
     public Long getPartnerId() { return partnerId; }

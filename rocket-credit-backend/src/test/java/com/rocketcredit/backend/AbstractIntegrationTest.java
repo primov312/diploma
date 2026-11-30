@@ -27,6 +27,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 @ActiveProfiles("test")
 public abstract class AbstractIntegrationTest {
 
+    // One PostgreSQL container shared by every integration test.
     @ServiceConnection
     protected static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
@@ -41,6 +42,7 @@ public abstract class AbstractIntegrationTest {
     /** The React client's CSRF material: XSRF-TOKEN cookie plus its value for the X-XSRF-TOKEN header. */
     protected record Csrf(Cookie cookie, String headerName, String token) {}
 
+    /** Read the CSRF cookie and token from GET /api/csrf. */
     protected Csrf fetchCsrf() throws Exception {
         var result = mvc.perform(get("/api/csrf")).andExpect(status().isOk()).andReturn();
         Cookie cookie = result.getResponse().getCookie("XSRF-TOKEN");
@@ -48,18 +50,22 @@ public abstract class AbstractIntegrationTest {
         return new Csrf(cookie, JsonPath.read(body, "$.headerName"), JsonPath.read(body, "$.token"));
     }
 
+    /** Attach the CSRF cookie and header to a request. */
     protected MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder builder, Csrf csrf) {
         return builder.cookie(csrf.cookie()).header(csrf.headerName(), csrf.token());
     }
 
+    /** JSON POST with CSRF. */
     protected MockHttpServletRequestBuilder postJson(String path, String body, Csrf csrf) {
         return withCsrf(post(path).contentType(MediaType.APPLICATION_JSON).content(body), csrf);
     }
 
+    /** A random e-mail address for a fresh account. */
     protected static String uniqueEmail() {
         return "user-" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
     }
 
+    /** JSON bodies for register and login. */
     protected static String registerJson(String email, String password, String name) {
         return "{\"email\":\"%s\",\"password\":\"%s\",\"displayName\":\"%s\"}".formatted(email, password, name);
     }
@@ -79,17 +85,20 @@ public abstract class AbstractIntegrationTest {
                 com.rocketcredit.backend.users.UserService.normalizeEmail(email)));
     }
 
+    /** Register an account without recording any consent. */
     protected void registerWithoutConsent(String email, String password) throws Exception {
         mvc.perform(postJson("/api/auth/register", registerJson(email, password, "Test User"), fetchCsrf()))
                 .andExpect(status().isCreated());
     }
 
+    /** Sign in and return the session. */
     protected MockHttpSession login(String email, String password) throws Exception {
         var result = mvc.perform(postJson("/api/auth/login", loginJson(email, password), fetchCsrf()))
                 .andExpect(status().isOk()).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }
 
+    /** Register, sign in and return the session. */
     protected MockHttpSession registerAndLogin(String email) throws Exception {
         register(email, "password-123");
         return login(email, "password-123");

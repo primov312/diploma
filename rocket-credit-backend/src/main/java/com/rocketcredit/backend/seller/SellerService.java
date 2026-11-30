@@ -40,17 +40,20 @@ public class SellerService {
         this.audit = audit;
     }
 
+    /** The partner id stored in the seller's session. */
     private static long partnerOf(AuthenticatedUser seller) {
         if (seller.getPartnerId() == null) throw new IllegalStateException("seller without partner " + seller.getId());
         return seller.getPartnerId();
     }
 
+    /** The seller's partner, or 404. */
     private SellerDtos.Partner partner(long partnerId) {
         return jdbc.queryForObject("SELECT slug, display_name, amount_cap, active FROM partners WHERE id=?",
                 (rs, n) -> new SellerDtos.Partner(rs.getString("slug"), rs.getString("display_name"),
                         rs.getBigDecimal("amount_cap"), rs.getBoolean("active")), partnerId);
     }
 
+    /** Application counts, financed totals and the last 30 days of orders. */
     @Transactional(readOnly = true)
     public SellerDtos.Overview overview(AuthenticatedUser seller) {
         long partnerId = partnerOf(seller);
@@ -74,6 +77,7 @@ public class SellerService {
                 ((Number) loans.get("active")).longValue(), ((Number) loans.get("closed")).longValue(), trend);
     }
 
+    /** Financed orders of the partner, with pseudonymous customer references. */
     @Transactional(readOnly = true)
     public SellerDtos.Page<SellerDtos.Order> orders(AuthenticatedUser seller, String status, LocalDate from, LocalDate to,
                                                     int page, int size) {
@@ -101,6 +105,7 @@ public class SellerService {
         return new SellerDtos.Page<>(items, page, size, total);
     }
 
+    /** All products of the partner plus the allowed categories and images. */
     @Transactional(readOnly = true)
     public SellerDtos.Catalogue catalogue(AuthenticatedUser seller) {
         long partnerId = partnerOf(seller);
@@ -129,6 +134,7 @@ public class SellerService {
                 (rs, n) -> new SellerDtos.Image(rs.getString("image_path"), rs.getString("image_alt")));
     }
 
+    /** Add a validated product and write an audit row. */
     @Transactional
     public SellerDtos.Product create(AuthenticatedUser seller, SellerDtos.ProductForm form) {
         long partnerId = partnerOf(seller);
@@ -143,6 +149,7 @@ public class SellerService {
         return product(partnerId, id);
     }
 
+    /** Update a product of the partner and write an audit row. */
     @Transactional
     public SellerDtos.Product update(AuthenticatedUser seller, long id, SellerDtos.ProductForm form) {
         long partnerId = partnerOf(seller);
@@ -160,6 +167,7 @@ public class SellerService {
         return product(partnerId, id);
     }
 
+    /** Activate or deactivate a product and write an audit row. */
     @Transactional
     public SellerDtos.Product setActive(AuthenticatedUser seller, long id, boolean active) {
         long partnerId = partnerOf(seller);
@@ -180,8 +188,10 @@ public class SellerService {
                 .stream().findFirst().orElseThrow(() -> ApiException.notFound("Product"));
     }
 
+    /** A validated product form. */
     private record Valid(String name, String description, String category, String imagePath, String imageAlt, BigDecimal price) {}
 
+    /** Check the form against the same rules as the client; the image must come from the fixed set. */
     private Valid validate(long partnerId, SellerDtos.ProductForm form) {
         String name = form.name().trim();
         String description = form.description().trim();

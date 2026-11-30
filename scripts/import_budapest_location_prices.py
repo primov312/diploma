@@ -21,6 +21,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+# Roman district numerals, price unit per venue category and the public source pages.
 ROMANS = 'I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI XXII XXIII'.split()
 UNITS = {'GROCERY': 'BASKET', 'LIBRARY': 'YEAR', 'GYM': 'ENTRY', 'CAFE': 'DRINK', 'STARBUCKS': 'DRINK'}
 HOUSING_URL = 'https://negyzetmeterarak.hu/statisztika?tipus=lakas&ugylet=kiado'
@@ -30,6 +31,7 @@ SOURCE_URLS = {
     'CAFE': 'https://madalcafe.hu/kmenu/',
     'STARBUCKS': 'https://www.foodora.hu/restaurant/o4sx/starbucks-nyugati',
 }
+# The fixed grocery basket: (id, Tesco product name, unit, Tesco product id).
 GROCERY_PRODUCTS = [
     ('milk', 'Tesco UHT félzsíros tej 2,8% 1 l', 'LITRE', '210621123'),
     ('bread', 'Szeletelt félbarna kenyér 500 g', 'PACK_500G', '207803495'),
@@ -37,6 +39,7 @@ GROCERY_PRODUCTS = [
     ('rice', 'Tesco előgőzölt, hosszú szemű rizs 1 kg', 'KG', '100501436'),
     ('apples', 'Jonagold alma lédig', 'KG', '2004006222303'),
 ]
+# Human-readable description of each benchmark, stored with the price.
 DESCRIPTIONS = {
     'GROCERY': 'Fixed basket: 1 L milk, 500 g half-brown bread, 10 medium eggs, 1 kg rice, 1 kg Jonagold apples',
     'LIBRARY': 'FSZEK category I/II branch: adult annual borrowing membership, excluding card administration fee',
@@ -47,10 +50,12 @@ DESCRIPTIONS = {
 METHOD = 'District mean apartment asking rent / unweighted mean of all 23 district means; benchmark × coff'
 
 
+# Raised when a source, snapshot or import does not meet the expected format.
 class PricingError(ValueError):
     pass
 
 
+# Collapse runs of whitespace into single spaces.
 def normalize(text: str) -> str:
     return re.sub(r'\s+', ' ', text).strip()
 
@@ -63,6 +68,7 @@ def hungarian_number(text: str) -> Decimal:
     return Decimal(value.replace('.', '').replace(' ', '').replace(',', '.'))
 
 
+# Parse HTML with BeautifulSoup after removing script/style content.
 def soup_for(html: str):
     try:
         from bs4 import BeautifulSoup
@@ -74,15 +80,18 @@ def soup_for(html: str):
     return soup
 
 
+# Read the mean asking rent per m² and the listing count for each of the 23 districts.
 def parse_housing(html: str) -> dict:
     soup = soup_for(html)
     text = normalize(soup.get_text(' '))
     if not re.search(r'Kiadó\s*-\s*Lakás', text):
         raise PricingError('Housing source is not the apartment rental table')
+
     observed = re.search(r'Utoljára\s*frissítve:\s*(\d{4})\.(\d{2})\.(\d{2})\.', text)
     if not observed:
         raise PricingError('Housing observation date missing')
     observed_at = date(*map(int, observed.groups())).isoformat()
+
     candidates = [t for t in soup.find_all('table') if re.search(r'Budapest\s+I\.\s+kerület', t.get_text(' '))]
     if len(candidates) != 1:
         raise PricingError('Expected exactly one Budapest district table')
@@ -90,11 +99,13 @@ def parse_housing(html: str) -> dict:
     header_rows = table.select('thead tr')
     if not header_rows:
         raise PricingError('Housing column headers missing')
+
     headers = [normalize(h.get_text(' ')).replace(' ↓', '') for h in header_rows[-1].find_all('th')]
     try:
         mean_index, count_index = headers.index('Átlag'), headers.index('Ingatlan')
     except ValueError as exc:
         raise PricingError('Housing mean/listing-count columns changed') from exc
+
     rows = []
     for row in table.select('tbody tr'):
         cells = row.find_all('td', recursive=False)
@@ -121,6 +132,7 @@ def parse_housing(html: str) -> dict:
             'districts': sorted(rows, key=lambda d: d['districtNumber'])}
 
 
+# FSZEK adult annual library membership for category I/II branches.
 def parse_library(html: str) -> Decimal:
     text = normalize(soup_for(html).get_text(' '))
     match = re.search(r'Könyvtár I\. és Könyvtár II\. besorolású tagkönyvtárakba\s+([\d. ]+)\s*Ft\s*/\s*12 hónap', text)
@@ -129,6 +141,7 @@ def parse_library(html: str) -> Decimal:
     return hungarian_number(match[1])
 
 
+# Life1 regular single-entry gym ticket, read from the price-list PDF.
 def parse_gym(pdf: bytes) -> Decimal:
     try:
         from pypdf import PdfReader
@@ -138,6 +151,7 @@ def parse_gym(pdf: bytes) -> Decimal:
     return parse_gym_text(reader.pages[0].extract_text())
 
 
+# Find the single-entry ticket line in the extracted PDF text.
 def parse_gym_text(text: str) -> Decimal:
     match = re.search(r'^\s*Belépőjegy\s*\(1 alkalom\)\s*\.+\s*([\d. ]+)\s*Ft\s*$', text, re.MULTILINE)
     if not match:
@@ -145,6 +159,7 @@ def parse_gym_text(text: str) -> Decimal:
     return hungarian_number(match[1])
 
 
+# Madal 180 ml cappuccino price.
 def parse_cafe(html: str) -> Decimal:
     text = normalize(soup_for(html).get_text(' '))
     match = re.search(r'CAPPUCCINO\s*/[^/]*\b180\s*ml\s*/\s*([\d. ]+),-', text)
@@ -153,6 +168,7 @@ def parse_cafe(html: str) -> Decimal:
     return hungarian_number(match[1])
 
 
+# Starbucks Nyugati Caffè Latte starting price on the delivery menu.
 def parse_starbucks(html: str) -> Decimal:
     soup = soup_for(html)
     if 'Starbucks | Nyugati' not in normalize(soup.get_text(' ')):
@@ -173,17 +189,20 @@ def parse_starbucks(html: str) -> Decimal:
     return hungarian_number(match[1])
 
 
+# Regular (non-promotional) price of one Tesco product, read from its product page.
 def parse_tesco(html: str, expected_name: str, unit: str) -> Decimal:
     soup = soup_for(html)
     heading = soup.find('h1')
     if not heading or normalize(heading.get_text(' ')) != expected_name:
         raise PricingError(f'Tesco product name changed: expected {expected_name}')
+
     texts = []
     for node in heading.next_elements:
         if getattr(node, 'name', None) in ('h1', 'h2'):
             break
         if isinstance(node, str):
             texts.append(node)
+
     text = normalize(' '.join(texts))
     if re.search(r'Clubcard|akció|ajánlat|korábbi ár|Szuper ár|nem elérhető', text, re.IGNORECASE):
         raise PricingError(f'Tesco {expected_name}: regular available price cannot be verified')
@@ -195,6 +214,7 @@ def parse_tesco(html: str, expected_name: str, unit: str) -> Decimal:
     return hungarian_number(match[1])
 
 
+# Download a source (max 5 MB) with an identifying user agent.
 def download(url: str) -> bytes:
     request = Request(url, headers={'User-Agent': 'RocketCreditDiploma/1.0 (public price references)',
                                    'Accept': 'text/html,application/pdf'})
@@ -208,10 +228,12 @@ def download(url: str) -> bytes:
         raise PricingError(f'Cannot fetch {url}: {type(exc).__name__}; use an explicitly saved snapshot') from exc
 
 
+# Fetch every source, parse the prices and build a validated snapshot.
 def fetch_snapshot(grocery_input: Path | None = None) -> dict:
     now = datetime.now(timezone.utc).isoformat()
     housing = parse_housing(download(HOUSING_URL).decode('utf-8'))
     housing['retrievedAt'] = now
+
     baselines = []
     parsers = {'LIBRARY': parse_library, 'GYM': parse_gym, 'CAFE': parse_cafe, 'STARBUCKS': parse_starbucks}
     for category, parser in parsers.items():
@@ -222,6 +244,7 @@ def fetch_snapshot(grocery_input: Path | None = None) -> dict:
                           'observedAt': '2026-01-01' if category == 'LIBRARY' else None, 'retrievedAt': now,
                           'evidence': {'channel': 'delivery_menu_starting_price' if category == 'STARBUCKS' else 'published_tariff',
                                        'size': 'unspecified' if category == 'STARBUCKS' else None}})
+    # The grocery basket is either reused from a saved snapshot or fetched product by product.
     if grocery_input:
         saved = load_snapshot(grocery_input)
         validate_snapshot(saved)
@@ -238,12 +261,14 @@ def fetch_snapshot(grocery_input: Path | None = None) -> dict:
                    'price': str(sum(Decimal(c['price']) for c in components)), 'currency': 'HUF',
                    'sourceUrl': components[0]['sourceUrl'], 'observedAt': None, 'retrievedAt': now,
                    'evidence': {'channel': 'retailer_online_regular_price', 'components': components}}
+
     snapshot = {'schemaVersion': 1, 'city': 'Budapest', 'countryCode': 'HU', 'currency': 'HUF',
                 'method': METHOD, 'housing': housing, 'baselines': [grocery, *baselines]}
     validate_snapshot(snapshot)
     return snapshot
 
 
+# Parse a decimal string that must be positive with at most two decimals.
 def positive(value, name: str) -> Decimal:
     try:
         if not isinstance(value, str):
@@ -258,11 +283,13 @@ def positive(value, name: str) -> Decimal:
         raise PricingError(f'Invalid {name}') from exc
 
 
+# Require an identifiable HTTPS source URL.
 def source_url(value):
     if not isinstance(value, str) or urlparse(value).scheme != 'https' or not urlparse(value).netloc:
         raise PricingError('Source URL must be an identifiable HTTPS URL')
 
 
+# Require an ISO timestamp with a timezone.
 def timestamp(value):
     if not isinstance(value, str):
         raise PricingError('retrievedAt timestamp missing')
@@ -271,12 +298,14 @@ def timestamp(value):
         raise PricingError('retrievedAt must include a timezone')
 
 
+# Check a snapshot's structure, units, dates and source URLs before it is used.
 def validate_snapshot(snapshot: dict) -> None:
     try:
         if snapshot['schemaVersion'] != 1 or (snapshot['city'], snapshot['countryCode'], snapshot['currency']) != ('Budapest', 'HU', 'HUF'):
             raise PricingError('Expected schema 1 Budapest/HU/HUF snapshot')
         if snapshot['method'] != METHOD:
             raise PricingError('Unsupported coefficient method')
+
         housing = snapshot['housing']
         observed_at = date.fromisoformat(housing['observedAt'])
         timestamp(housing['retrievedAt'])
@@ -285,6 +314,7 @@ def validate_snapshot(snapshot: dict) -> None:
         if housing['unit'] != 'HUF_PER_M2_MONTH':
             raise PricingError('Housing unit must be monthly HUF per square metre')
         source_url(housing['sourceUrl'])
+
         districts = housing['districts']
         numbers = [d['districtNumber'] for d in districts]
         if len(districts) != 23 or any(type(n) is not int for n in numbers) or set(numbers) != set(range(1, 24)):
@@ -300,6 +330,7 @@ def validate_snapshot(snapshot: dict) -> None:
                 raise PricingError('District listing count must be a positive integer')
             positive(district['rentPerM2'], 'rentPerM2')
             source_url(district['sourceUrl'])
+
         baselines = snapshot['baselines']
         if len(baselines) != 5 or {b['category'] for b in baselines} != set(UNITS):
             raise PricingError('Exactly the five supported venue baselines are required')
@@ -336,6 +367,7 @@ def validate_snapshot(snapshot: dict) -> None:
         raise PricingError(f'Malformed pricing snapshot: {exc}') from exc
 
 
+# Derive each district's coefficient and the estimated venue prices; the version comes from a content checksum.
 def calculate(snapshot: dict) -> dict:
     validate_snapshot(snapshot)
     content = copy.deepcopy(snapshot)
@@ -352,6 +384,7 @@ def calculate(snapshot: dict) -> dict:
     checksum = hashlib.sha256(json.dumps(strip_retrieval(content), sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
     result = {'datasetVersion': f'budapest-rent-{snapshot["housing"]["observedAt"]}-{checksum[:12]}',
               'checksum': checksum, 'districts': [], 'prices': []}
+
     with localcontext() as context:
         context.prec = 40
         mean = sum(Decimal(d['rentPerM2']) for d in content['housing']['districts']) / Decimal(23)
@@ -369,12 +402,14 @@ def calculate(snapshot: dict) -> dict:
     return result
 
 
+# Read a snapshot JSON file.
 def load_snapshot(path: Path) -> dict:
     return json.loads(path.read_text(encoding='utf-8'))
 
 
 def import_snapshot(snapshot: dict, connection) -> str:
     """Own transaction: the active version changes only after complete successful inserts."""
+
     result = calculate(snapshot)
     version = result['datasetVersion']
     with connection.transaction():
@@ -401,6 +436,7 @@ def import_snapshot(snapshot: dict, connection) -> str:
                     [(version,b['category'],b['description'],b['unit'],Decimal(b['price']),'HUF',b['sourceUrl'],b['observedAt'],b['retrievedAt'],json.dumps(b['evidence'],ensure_ascii=False)) for b in snapshot['baselines']])
                 cur.executemany('''INSERT INTO location_venue_prices (dataset_version,district_id,category,estimated_price)
                     VALUES (%s,%s,%s,%s)''', [(version,p['districtId'],p['category'],p['estimatedPrice']) for p in result['prices']])
+            # Make sure every table received all its rows, then switch the active dataset.
             for table, expected in [('location_district_prices',23), ('location_venue_baselines',5), ('location_venue_prices',115)]:
                 cur.execute(f'SELECT count(*) FROM {table} WHERE dataset_version=%s', (version,))
                 if cur.fetchone()[0] != expected:
@@ -410,6 +446,7 @@ def import_snapshot(snapshot: dict, connection) -> str:
     return version
 
 
+# Write the district comparison and venue prices as two CSV files.
 def export_snapshot(snapshot: dict, directory: Path) -> None:
     result = calculate(snapshot)
     directory.mkdir(parents=True, exist_ok=True)
@@ -418,12 +455,14 @@ def export_snapshot(snapshot: dict, directory: Path) -> None:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(result['districts'])
+
     with (directory/'venue-prices.csv').open('w', newline='', encoding='utf-8') as handle:
         writer = csv.DictWriter(handle, fieldnames=['districtId','category','estimatedPrice','baselinePrice','currency','unit'])
         writer.writeheader()
         writer.writerows(result['prices'])
 
 
+# CLI entry point: fetch, preview, import or export a snapshot.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -436,7 +475,9 @@ def main() -> int:
         if name == 'export':
             command.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+
     try:
+        # fetch: save a newly fetched snapshot atomically (write a temp file, then rename).
         if args.command == 'fetch':
             snapshot = fetch_snapshot(args.grocery_input)
             args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -445,6 +486,7 @@ def main() -> int:
             temporary.replace(args.output)
             print(f'Saved verified snapshot: {args.output}')
             return 0
+        # preview / export / import work from a saved snapshot.
         snapshot = load_snapshot(args.input)
         result = calculate(snapshot)
         if args.command == 'preview':
@@ -458,6 +500,7 @@ def main() -> int:
         elif args.command == 'export':
             export_snapshot(snapshot, args.output)
             print(f'Exported 23 districts and 115 prices to {args.output}')
+        # import: write into PostgreSQL in a single transaction.
         else:
             dsn = os.environ.get('LOCATION_PRICING_DATABASE_URL')
             if not dsn:

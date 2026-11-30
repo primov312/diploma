@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Profile features (account age, completeness, e-mail verification) from the user and demo profile. */
 @Component
 public class DbProfileFeatureProvider implements FeatureProviders.ProfileFeatureProvider {
     private final UserRepository users;

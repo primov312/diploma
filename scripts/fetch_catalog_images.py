@@ -23,6 +23,7 @@ from urllib.request import Request, urlopen
 from catalog_data import PRODUCTS
 
 
+# Output locations, the curated source list and download limits.
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "demo-repository/public/catalog"
 MANIFEST = OUTPUT / "sources.json"
@@ -33,6 +34,7 @@ ALLOWED_HOSTS = {"thumb.wikimedia.org", "upload.wikimedia.org", "live.staticflic
                  "cdn.stocksnap.io", "images.pexels.com"}
 
 
+# Download a URL with retries on rate limits and server errors; refuses oversized responses.
 def request_bytes(url):
     req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json,image/*"})
     for attempt in range(5):
@@ -52,10 +54,12 @@ def request_bytes(url):
     raise RuntimeError("unreachable")
 
 
+# Download one photo from an approved host and convert it to an 800px-wide JPEG with sips.
 def save_photo(photo, destination):
     url = urlsplit(photo["downloadUrl"])
     if url.scheme != "https" or url.hostname not in ALLOWED_HOSTS:
         raise ValueError("image source must be HTTPS on an approved photo host")
+
     data = request_bytes(photo["downloadUrl"])
     with tempfile.TemporaryDirectory(prefix="rocket-catalog-") as temp_dir:
         raw = Path(temp_dir) / "source-image"
@@ -70,6 +74,7 @@ def save_photo(photo, destination):
             raise ValueError(f"image conversion failed: {result.stderr.strip()}")
 
 
+# Write credits.html listing each image's source, author and license.
 def write_credits(records):
     rows = []
     for fixture_id, item in sorted(records.items()):
@@ -82,6 +87,7 @@ def write_credits(records):
             + "</td><td><a href='" + license_url + "'>" + html.escape(item["license"])
             + "</a></td></tr>"
         )
+
     document = """<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Demo catalog image credits</title><style>body{font:16px system-ui;margin:2rem auto;max-width:1100px;padding:0 1rem;color:#192132}table{border-collapse:collapse;width:100%}td,th{padding:.6rem;border-bottom:1px solid #d4d9e2;text-align:left}img{height:64px;object-fit:cover}a{color:#184a9b}</style>
 <h1>Demo catalog image credits</h1><p>Images are illustrative stock photos, not official brand listings or film posters. Photos were resized and converted to JPEG for this private academic demo. Each file keeps the license shown below.</p>
@@ -90,6 +96,7 @@ def write_credits(records):
     (OUTPUT / "credits.html").write_text(document, encoding="utf-8")
 
 
+# Download every missing (or selected) catalog image and keep the manifest and credits page up to date.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, help="process at most this many missing entries")
@@ -97,6 +104,7 @@ def main():
     parser.add_argument("--replace", nargs="+", metavar="FIXTURE_ID", help="download the pinned source again for only these fixture IDs")
 
     args = parser.parse_args()
+    # Load the manifest of already downloaded images and check the curated source list.
     OUTPUT.mkdir(parents=True, exist_ok=True)
     records = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
@@ -107,9 +115,11 @@ def main():
         parser.error("unknown fixture ID in --replace")
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
+
     processed = 0
     attempted = 0
     failures = []
+    # Skip images that are already up to date; stop when --limit is reached.
     for fixture_id, _name, _price, _category, _description, query in PRODUCTS:
         if args.replace and fixture_id not in args.replace:
             continue
@@ -123,6 +133,7 @@ def main():
         if args.limit is not None and attempted >= args.limit:
             break
         attempted += 1
+
         temporary_destination = destination.with_name(destination.name + ".part.jpg")
         try:
             save_photo(photo, temporary_destination)
@@ -139,6 +150,7 @@ def main():
             failures.append((fixture_id, str(exc)))
             print(f"FAILED {fixture_id}: {exc}", flush=True)
         time.sleep(1.2)
+    # Save the final manifest and credits page, then report failures.
     MANIFEST.write_text(json.dumps(records, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     write_credits(records)
     print(f"Stored {len(records)} images; {processed} downloaded; {len(failures)} failed this run", flush=True)

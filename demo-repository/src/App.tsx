@@ -28,6 +28,7 @@ import AdminReviewDetailPage from './pages/admin/AdminReviewDetailPage';
 import AdminPartnersPage from './pages/admin/AdminPartnersPage';
 import AdminAuditPage from './pages/admin/AdminAuditPage';
 
+// Fallback page for unknown routes, with a link back to the user's own start page.
 const NotFound = () => {
   const { user } = useAuth();
   return (
@@ -39,6 +40,7 @@ const NotFound = () => {
   );
 };
 
+// All routes share one Layout; role-protected areas are wrapped in RequireRole.
 const App = () => (
   <Routes>
     <Route element={<Layout />}>

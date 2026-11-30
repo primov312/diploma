@@ -31,8 +31,10 @@ public class LocationPricingService {
     /** Capture once before analysis; an import during a run cannot change this snapshot. */
     public Dataset activeDataset() { return loadDataset(null); }
 
+    /** A specific dataset version. */
     public Dataset dataset(String version) { return loadDataset(version); }
 
+    /** Load the active (or given) dataset with all district benchmarks. */
     private Dataset loadDataset(String version) {
         var datasets = jdbc.query("""
                 SELECT dataset_version, housing_observed_at, housing_retrieved_at, district_average, source_url
@@ -62,6 +64,7 @@ public class LocationPricingService {
                 dataset.sourceUrl(), Map.copyOf(prices));
     }
 
+    /** Copy the location report and attach a benchmark price (or the reason for none) to every visit. */
     public JsonNode enrich(JsonNode raw, Dataset dataset) {
         if (!(raw instanceof ObjectNode)) throw new IllegalArgumentException("Location report must be an object");
         ObjectNode report = raw.deepCopy();
@@ -76,6 +79,8 @@ public class LocationPricingService {
             metadata.put("sourceUrl", dataset.sourceUrl());
             metadata.put("currency", "HUF");
         }
+
+        // Price each visit by its district and place category.
         for (JsonNode item : report.path("visits")) {
             if (!(item instanceof ObjectNode visit)) continue;
             String districtId = normalizeDistrict(visit.path("district").asText());
@@ -112,6 +117,7 @@ public class LocationPricingService {
         return report;
     }
 
+    /** "Budapest V", "District V", "budapest-v" → "budapest-v"; null when unknown. */
     static String normalizeDistrict(String value) {
         var match = DISTRICT.matcher(normalize(value));
         if (!match.matches()) return null;
@@ -124,6 +130,7 @@ public class LocationPricingService {
         return ROMANS.contains(district) ? "budapest-" + district : null;
     }
 
+    /** Map a place name to its pricing category; null when unsupported. */
     static String normalizePlace(String value) {
         return switch (normalize(value)) {
             case "grocery", "grocery shop", "grocery store", "supermarket", "market" -> "GROCERY";
@@ -135,20 +142,25 @@ public class LocationPricingService {
         };
     }
 
+    /** Lower-case, accent-free text. */
     private static String normalize(String value) {
         return Normalizer.normalize(value, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
     }
 
+    /** Lookup key for a district and category. */
     private static String key(String districtId, String category) { return districtId + ":" + category; }
 
+    /** Parse the stored evidence JSON. */
     private JsonNode readEvidence(String json) {
         try { return mapper.readTree(json); }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException("Invalid price evidence", e); }
     }
 
+    /** One imported pricing dataset with all its benchmarks. */
     public record Dataset(String version, String observedAt, String retrievedAt, BigDecimal districtAverage,
                           String sourceUrl, Map<String, Benchmark> prices) {}
+    /** Estimated price of one category in one district. */
     public record Benchmark(String districtId, String category, BigDecimal coff, BigDecimal baselinePrice,
                             BigDecimal estimatedPrice, String currency, String unit, String description,
                             String sourceUrl, String observedAt, String retrievedAt, JsonNode evidence) {}

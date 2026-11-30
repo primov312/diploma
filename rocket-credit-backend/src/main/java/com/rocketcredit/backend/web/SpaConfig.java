@@ -16,6 +16,7 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
 @Configuration
 public class SpaConfig implements WebMvcConfigurer {
 
+    /** Serve static files; unknown non-API paths return index.html. */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/**")

@@ -10,6 +10,7 @@ import logging
 import sys
 from typing import Any, Dict
 
+# Built-in LogRecord attributes that are not copied into the JSON payload.
 _SKIP = {
     "args", "msg", "levelname", "levelno", "name", "pathname", "filename", "module",
     "exc_info", "exc_text", "stack_info", "lineno", "funcName", "created", "msecs",
@@ -17,6 +18,7 @@ _SKIP = {
 }
 
 
+# Formats every log record as one JSON line, including any `extra` fields.
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload: Dict[str, Any] = {
@@ -24,12 +26,14 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+
         for key, value in record.__dict__.items():
             if key not in _SKIP:
                 payload[key] = value
         return json.dumps(payload, ensure_ascii=False, default=str)
 
 
+# Return a logger that writes JSON lines to stderr (handlers are added only once).
 def get_logger(name: str = "credit-analysis") -> logging.Logger:
     logger = logging.getLogger(name)
     if not logger.handlers:
@@ -41,6 +45,7 @@ def get_logger(name: str = "credit-analysis") -> logging.Logger:
     return logger
 
 
+# Log one credit decision with derived values only; never fails the request.
 def log_decision(logger: logging.Logger, *, request: Any, result: Any) -> None:
     try:
         logger.info(

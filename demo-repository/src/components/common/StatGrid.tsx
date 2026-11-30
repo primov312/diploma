@@ -16,6 +16,7 @@ export type StatGridProps = {
   descriptionClassName?: string;
 };
 
+// A grid of big-number statistics with labels and optional descriptions.
 const StatGrid = ({
   items,
   className = "",

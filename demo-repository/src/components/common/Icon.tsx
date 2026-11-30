@@ -1,4 +1,6 @@
 import type { SVGProps } from 'react';
+
+// SVG path data for each icon (24×24 viewBox, stroke only).
 const paths = {
   home:'M3 10l9-7 9 7v10H3V10 M9 20v-7h6v7',
   wallet:'M3 6h17v14H3V6 M3 6V4h14v2 M16 11h5v5h-5z',
@@ -21,4 +23,6 @@ const paths = {
   layers:'M12 3l10 5-10 5L2 8l10-5z M2 12l10 5 10-5 M2 16l10 5 10-5',
 } as const;
 export type IconName = keyof typeof paths;
+
+// Decorative line icon; hidden from screen readers.
 export const Icon = ({ name, className = 'h-5 w-5 shrink-0', ...props }: SVGProps<SVGSVGElement> & { name:IconName }) => <svg {...props} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>;

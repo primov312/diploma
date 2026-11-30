@@ -48,11 +48,13 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 public class SecurityConfig {
     private static final String CUSTOMER = "CUSTOMER";
 
+    /** BCrypt password hashing. */
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /** Password authentication against the users table. */
     @Bean
     AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder encoder) {
         var provider = new DaoAuthenticationProvider(encoder);
@@ -60,11 +62,13 @@ public class SecurityConfig {
         return new ProviderManager(provider);
     }
 
+    /** Keep the security context in the HTTP session. */
     @Bean
     SecurityContextRepository securityContextRepository() {
         return new HttpSessionSecurityContextRepository();
     }
 
+    /** CSRF, session, role rules and error handling for every request. */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository,
                                             JdbcTemplate jdbc, ObjectMapper mapper) throws Exception {

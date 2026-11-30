@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { agreeToFootprint } from './support/consent';
 
+// Wait until the backend is healthy before any test starts.
 test.beforeAll(async ({ request }) => {
   await expect.poll(async () => {
     try { return (await request.get('/actuator/health')).status(); }
@@ -8,14 +9,17 @@ test.beforeAll(async ({ request }) => {
   }, { timeout: 30_000 }).toBe(200);
 });
 
+// Open the Activity tab of the dashboard.
 async function openActivity(page: Page) {
   await page.getByRole('navigation', { name: 'Dashboard sections' }).getByRole('link', { name: 'Activity' }).click();
   await agreeToFootprint(page);
   await expect(page.getByRole('button', { name: 'Analyze visits' })).toBeEnabled();
 }
 
+// Expand the full visit list.
 const openVisits = (page: Page) => page.getByText(/^All visits \(\d+\)$/).click();
 
+// Create a fresh customer account.
 async function register(page: Page) {
   await page.goto('/register');
   await page.getByLabel('Name').fill('Location Pricing Tester');

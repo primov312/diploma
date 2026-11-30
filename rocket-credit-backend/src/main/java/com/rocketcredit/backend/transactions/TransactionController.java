@@ -15,12 +15,14 @@ public class TransactionController {
         this.service = service;
     }
 
+    /** The user's purchases, optionally for one partner. */
     @GetMapping
     public List<TransactionDto> list(@AuthenticationPrincipal AuthenticatedUser user,
                                      @RequestParam(name = "partner", required = false) String partnerSlug) {
         return service.listForUser(user.getId(), partnerSlug);
     }
 
+    /** One of the user's purchases. */
     @GetMapping("/{id}")
     public TransactionDto get(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long id) {
         return service.getForUser(user.getId(), id);

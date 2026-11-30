@@ -17,6 +17,7 @@ public class HealthController {
         this.analysis = analysis;
     }
 
+    /** Status of the backend and the analysis service. */
     @GetMapping("/api/health")
     public ResponseEntity<Map<String, Object>> health() {
         Map<String, Object> body = new LinkedHashMap<>();

@@ -9,6 +9,7 @@ from app.reasons import AI_RISK_ELEVATED
 from app.rules.combiner import combine
 from tests.test_scenarios import AVERY, AVERY_MARKETHUB, DREW, DREW_THREADLY, request
 
+# Shared token header for the protected endpoints.
 HEADERS = {"X-Analysis-Token": "test-secret"}
 
 
@@ -22,6 +23,7 @@ def test_prediction_orders_personas_sensibly(policy):
     m = load_model("app/model/model-v1.json")
     good = predict(m, request(AVERY, AVERY_MARKETHUB, "markethub", "300.00", use_ai=True))
     bad = predict(m, request(DREW, DREW_THREADLY, "threadly", "150.00", use_ai=True))
+
     assert 0.0 <= good.risk < bad.risk <= 1.0
     assert set(good.contributions) == set(m.features)
     assert bad.contributions["utilization"] > 0  # zero disposable income pushes risk up
@@ -30,12 +32,15 @@ def test_prediction_orders_personas_sensibly(policy):
 def test_hybrid_uses_documented_weights(policy):
     m = load_model("app/model/model-v1.json")
     req = request(AVERY, AVERY_MARKETHUB, "markethub", "300.00", use_ai=True)
+
     rules_only = combine(req, policy, ai=None)
     ai = predict(m, req)
     hybrid = combine(req, policy, ai=ai)
+
     rules_score = rules_only.score
     expected = round(policy.weights["rules"] * rules_score + policy.weights["ai"] * (1 - ai.risk), 4)
     assert abs(hybrid.score - expected) < 0.002
+
     assert hybrid.aiStatus == AiStatus.APPLIED and hybrid.modelVersion == "logreg-v1"
     assert "ai" in hybrid.factors and hybrid.factors["ai"].details["modelVersion"] == "logreg-v1"
     assert hybrid.decisionStatus == DecisionStatus.APPROVED
@@ -45,6 +50,7 @@ def test_elevated_ai_risk_is_explained(policy):
     m = load_model("app/model/model-v1.json")
     req = request(DREW, DREW_THREADLY, "threadly", "150.00", use_ai=True)
     res = combine(req, policy, ai=predict(m, req))
+
     assert AI_RISK_ELEVATED in res.reasons
     assert res.decisionStatus == DecisionStatus.REJECTED  # zero capacity still dominates
 
@@ -60,6 +66,7 @@ def test_api_applies_model_only_when_requested(good_bundle):
         good_bundle["useAi"] = True
         on = c.post("/score", json=good_bundle, headers=HEADERS).json()
         assert on["aiStatus"] == "APPLIED" and on["modelVersion"] == "logreg-v1"
+
         assert on["factors"]["ai"]["details"]["predictedRisk"] < 0.5
         assert on["aiContributions"] and "utilization" in on["aiContributions"]
 

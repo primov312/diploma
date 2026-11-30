@@ -12,8 +12,10 @@ import { errorMessage, useApi } from '../../hooks/useApi';
 import { usePaymentAction } from '../../hooks/useFinancial';
 import { formatCurrency, hufToUsd } from '../../utils/format';
 
+// The three steps of the application wizard.
 const STEPS = ['What you buy', 'Repayment', 'Review'];
 
+// The chosen product with an optional "change" link.
 const ProductSummary = ({ item, onChange }: { item: CatalogItem; onChange?: () => void }) =>
   <div className="flex items-center gap-4 rounded-md border border-gray-200 p-3">
     <img src={item.imagePath} alt="" className="h-16 w-16 shrink-0 rounded bg-gray-100 object-contain" />
@@ -21,7 +23,9 @@ const ProductSummary = ({ item, onChange }: { item: CatalogItem; onChange?: () =
     {onChange && <button type="button" className="text-sm underline" onClick={onChange}>Change</button>}
   </div>;
 
+// Three-step credit application: choose a purchase, choose a repayment plan, then review and submit.
 export default function ApplyPage() {
+  // Purchase choice, filled in from query parameters when coming from the marketplace.
   const [params] = useSearchParams(); const navigate = useNavigate();
   const catalog = useApi(() => catalogApi.list(), []);
   const partners = useApi(() => partnersApi.list(), []);
@@ -31,12 +35,14 @@ export default function ApplyPage() {
   const [amount, setAmount] = useState(params.get('amount') ?? '');
   const [search, setSearch] = useState('');
   const [useAi, setUseAi] = useState(false);
+  // Consents and repayment plan state.
   const consents = useApi(() => consentsApi.get(), []);
   const [agreeData, setAgreeData] = useState(false), [agreeAi, setAgreeAi] = useState(false);
   const [step, setStep] = useState(1), [unit, setUnit] = useState<TermUnit>('MONTH'), [count, setCount] = useState('');
   const [quote, setQuote] = useState<CreditQuote>(), [error, setError] = useState<string>(), [quoting, setQuoting] = useState(false);
   const action = usePaymentAction();
 
+  // Catalog search and the selected seller's credit limit.
   const items = catalog.status === 'ready' ? catalog.data : [];
   const product = mode === 'product' ? items.find(item => item.id === productId) : undefined;
   const sellers = partners.status === 'ready' ? partners.data : [];
@@ -47,25 +53,30 @@ export default function ApplyPage() {
     return terms ? items.filter(item => `${item.name} ${item.partnerName} ${item.category}`.toLowerCase().includes(terms)).slice(0, 6) : [];
   }, [items, search]);
 
+  // Required consents: data processing always, AI analysis only when it is requested.
   const consentItem = (purpose: ConsentPurpose) => consents.status === 'ready' ? consents.data.consents.find(item => item.purpose === purpose) : undefined;
   const dataConsent = consentItem('DATA_PROCESSING'), aiConsent = consentItem('AI_ANALYSIS');
   const dataOk = !!dataConsent && (dataConsent.granted || agreeData);
   const aiOk = !useAi || (!!aiConsent && (aiConsent.granted || agreeAi));
 
+  // Request body shared by the quote and the application.
   const request = product ? { partnerSlug: product.partnerSlug, productId: product.id } : { partnerSlug: seller, requestedAmount: hufToUsd(Number(amount)) };
 
+  // Step 1 → 2: check the purchase choice.
   const continueFromPurchase = () => {
     setError(undefined);
     if (mode === 'product' && !product) return setError('Choose a product, or switch to “Another amount”.');
     if (mode === 'amount' && !(Number(request.requestedAmount) > 0)) return setError('Enter an amount greater than zero.');
     setStep(2);
   };
+  // Step 2 → 3: ask the backend for an exact repayment schedule.
   const preview = async () => {
     setError(undefined); setQuoting(true);
     try { setQuote(await paymentsApi.quote({ ...request, termUnit: unit, installmentCount: Number(count) })); setStep(3); }
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to prepare terms.'); }
     finally { setQuoting(false); }
   };
+  // Record missing consents, then submit the application once (idempotent key).
   const submit = async () => {
     if (!quote) return;
     const body = { ...request, quoteId: quote.id, useAi };

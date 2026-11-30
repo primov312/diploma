@@ -5,10 +5,12 @@ import { useApi, errorMessage } from '../../hooks/useApi';
 import { formatHuf } from '../../utils/format';
 import { Loading, Notice } from '../app/Ui';
 
+// Editable draft built from a saved profile, plus unit names and date formatting.
 const draftFrom = (profile: MonthlyCostProfile): MonthlyCostDraft => ({ apartmentSize: String(profile.apartmentSize), rentSharers: profile.rentSharers });
 const unit = { KG: 'kg', LITRE: 'litres', ITEM: 'eggs' };
 const date = (value: string) => new Date(value).toLocaleDateString('en-GB');
 
+// Monthly rent and grocery estimate for the entered postal code, with editable household details.
 export function MonthlyLivingCosts({ postalCode, resolved, savedAddressMatches, refreshKey, onUpdated }: {
   postalCode: string; resolved: boolean; savedAddressMatches: boolean; refreshKey: string; onUpdated: () => void;
 }) {
@@ -21,10 +23,12 @@ export function MonthlyLivingCosts({ postalCode, resolved, savedAddressMatches, 
   const [notice, setNotice] = useState('');
   const current = loaded.status === 'ready' ? loaded.data : null;
 
+  // Start the draft from the saved profile.
   useEffect(() => {
     if (current?.profile) setDraft(draftFrom(current.profile));
   }, [current?.profile?.revision, current?.profile?.datasetVersion, refreshKey]);
 
+  // Recalculate the preview shortly after the user stops typing.
   useEffect(() => {
     let cancelled = false;
     setPreview(null); setError(''); setCalculating(false);
@@ -39,6 +43,7 @@ export function MonthlyLivingCosts({ postalCode, resolved, savedAddressMatches, 
     return () => { cancelled = true; clearTimeout(timer); };
   }, [draft, postalCode, resolved, current?.profile?.datasetVersion]);
 
+  // Save the household details; optionally switch to the newest price dataset.
   const save = async (refreshDataset = false) => {
     if (!draft || !current?.profile) return;
     setSaving(true); setError(''); setNotice('');
@@ -51,6 +56,7 @@ export function MonthlyLivingCosts({ postalCode, resolved, savedAddressMatches, 
     finally { setSaving(false); }
   };
 
+  // A labelled number input.
   const numberField = (label: string, value: string, change: (value: string) => void, min = 0, max = 1000, step = '0.01') =>
     <label className="block text-sm font-medium text-gray-700">{label}
       <input type="number" min={min} max={max} step={step} value={value} onChange={event => change(event.target.value)}
@@ -60,6 +66,7 @@ export function MonthlyLivingCosts({ postalCode, resolved, savedAddressMatches, 
   const costs = preview?.available && preview.district?.postalCode === postalCode && resolved ? preview : null;
   const applied = savedAddressMatches && current?.eligible;
   const products = current?.groceries ?? [];
+
   return <aside className="min-w-0 border-t border-gray-200 pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0" aria-label="Monthly living costs">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold text-gray-800">Monthly living costs</h3>

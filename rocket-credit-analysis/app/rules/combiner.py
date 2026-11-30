@@ -41,9 +41,11 @@ from app.rules.history import score_history
 from app.rules.profile import score_profile
 
 
+# AI risk from which the AI_RISK_ELEVATED reason is added.
 AI_RISK_ELEVATED_THRESHOLD = 0.5
 
 
+# Combine profile, history, optional AI and affordability into one decision.
 def combine(req: ScoreRequest, policy: Policy, ai: Optional[AiPrediction] = None) -> ScoreResponse:
     w = policy.weights
     th = policy.thresholds
@@ -183,6 +185,7 @@ def combine(req: ScoreRequest, policy: Policy, ai: Optional[AiPrediction] = None
     )
 
 
+# Remove duplicate reason codes while keeping their order.
 def _dedupe(items: List[str]) -> List[str]:
     seen = set()
     out = []

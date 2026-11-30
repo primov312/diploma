@@ -39,6 +39,7 @@ public class AdminPlatformService {
         this.audit = audit;
     }
 
+    /** User, application, review and loan counts, plus the health of each service. */
     @Transactional(readOnly = true)
     public AdminDtos.Overview overview() {
         Map<String, Map<String, Long>> users = new LinkedHashMap<>();
@@ -70,6 +71,7 @@ public class AdminPlatformService {
         return new AdminDtos.Overview(users, decisions, reviewCounts, activeLoans, overdue, services);
     }
 
+    /** Status of one actuator health indicator, or UNKNOWN. */
     private String status(String indicator) {
         try {
             HealthComponent component = health.healthForPath(indicator);
@@ -79,6 +81,7 @@ public class AdminPlatformService {
         }
     }
 
+    // Partners with counts of products and sellers.
     private static final String PARTNER_SELECT = """
             SELECT p.id, p.slug, p.display_name, p.amount_cap, p.active,
                    (SELECT count(*) FROM products x WHERE x.partner_id = p.id AND x.active) AS active_products,
@@ -86,11 +89,13 @@ public class AdminPlatformService {
                    (SELECT count(*) FROM seller_accounts s WHERE s.partner_id = p.id) AS sellers
             FROM partners p""";
 
+    /** All partners with their counts. */
     @Transactional(readOnly = true)
     public List<AdminDtos.Partner> partners() {
         return jdbc.query(PARTNER_SELECT + " ORDER BY p.display_name", (rs, n) -> partner(rs));
     }
 
+    /** Map a partner row to its DTO. */
     private static AdminDtos.Partner partner(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new AdminDtos.Partner(rs.getLong("id"), rs.getString("slug"), rs.getString("display_name"), rs.getBigDecimal("amount_cap"),
                 rs.getBoolean("active"), rs.getLong("active_products"), rs.getLong("products"), rs.getLong("sellers"));
@@ -113,6 +118,7 @@ public class AdminPlatformService {
         return jdbc.query(PARTNER_SELECT + " WHERE p.id = ?", (rs, n) -> partner(rs), id).getFirst();
     }
 
+    /** Filtered, paged audit log, newest first. */
     @Transactional(readOnly = true)
     public AdminDtos.Page<AdminDtos.AuditEvent> audit(String actor, String action, LocalDate from, LocalDate to, int page, int size) {
         Paging.check(page, size);
@@ -136,6 +142,7 @@ public class AdminPlatformService {
         return new AdminDtos.Page<>(items, page, size, total);
     }
 
+    /** Parse a JSON object column. */
     private Map<String, Object> read(String json) {
         try { return mapper.readValue(json, MAP); }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw new IllegalStateException(e); }

@@ -48,12 +48,14 @@ public class ParallelFeaturePreparation implements FeaturePreparation {
         this.finance = finance;
     }
 
+    /** Submit the three providers, then wait for all of them within one deadline. */
     @Override
     public Sections prepare(FeatureProviders.Context ctx) {
         long deadlineNanos = System.nanoTime() + deadline.toNanos();
         Future<FeatureBundle.Profile> p;
         Future<FeatureBundle.History> h;
         Future<FeatureProviders.FinanceFeatures> f;
+
         try {
             p = executor.submit(() -> profile.profile(ctx));
             h = executor.submit(() -> history.history(ctx));
@@ -61,6 +63,7 @@ public class ParallelFeaturePreparation implements FeaturePreparation {
         } catch (RejectedExecutionException e) {
             throw new FeaturePreparationException("feature executor saturated", e);
         }
+
         List<Future<?>> all = List.of(p, h, f);
         try {
             return new Sections(await(p, deadlineNanos, "profile"), await(h, deadlineNanos, "history"),
@@ -72,6 +75,7 @@ public class ParallelFeaturePreparation implements FeaturePreparation {
         }
     }
 
+    /** Wait for one task until the shared deadline; failures and timeouts become FeaturePreparationException. */
     private static <T> T await(Future<T> future, long deadlineNanos, String name) {
         long remaining = deadlineNanos - System.nanoTime();
         try {
@@ -86,6 +90,7 @@ public class ParallelFeaturePreparation implements FeaturePreparation {
         }
     }
 
+    /** Always PARALLEL. */
     @Override
     public CreditApplicationEntity.PreparationMode mode() {
         return CreditApplicationEntity.PreparationMode.PARALLEL;

@@ -12,6 +12,7 @@ import { errorMessage, useApi } from '../hooks/useApi';
 import { Icon, type IconName } from '../components/common/Icon';
 import { formatCurrency } from '../utils/format';
 
+// The dashboard tabs.
 const sections: { id: DashboardSection; icon: IconName; label: string }[] = [
   { id: 'overview', icon: 'chart', label: 'Overview' },
   { id: 'budget', icon: 'wallet', label: 'Budget' },
@@ -21,9 +22,11 @@ type DashboardSection = 'overview' | 'budget' | 'activity';
 /** Older links (?section=financial, address, profile …) still land on the right tab. */
 const LEGACY: Record<string, DashboardSection> = { financial: 'budget', address: 'budget', budget: 'budget', activity: 'activity' };
 
+// Link to one dashboard tab.
 const sectionUrl = (section: DashboardSection) =>
   section === 'overview' ? '/account-dashboard' : `/account-dashboard?section=${section}`;
 
+// The latest few credit applications with their decisions.
 const RecentApplications = () => {
   const applications = useApi(() => applicationsApi.list(), []);
   return <Card title="Recent applications" icon="file" footer={<Link to="/applications" className="font-medium text-primary hover:text-primary-600">All applications →</Link>}>
@@ -41,14 +44,17 @@ const RecentApplications = () => {
   </Card>;
 };
 
+// Profile figures and completed purchases per seller.
 const AtAGlance = () => {
   const profile = useApi(() => meApi.profile(), []);
   const transactions = useApi(() => transactionsApi.list(), []);
+  // Count completed purchases per seller.
   const bySeller = Object.values((transactions.data ?? []).reduce<Record<string, { name: string; count: number }>>((acc, t) => {
     const entry = (acc[t.partnerSlug] ??= { name: t.partnerName, count: 0 });
     if (t.status === 'COMPLETED') entry.count += 1;
     return acc;
   }, {}));
+
   return <Card title="Your history" icon="user" footer={<Link to="/history" className="font-medium text-primary hover:text-primary-600">All activity →</Link>}>
     {profile.status === 'error' && <Notice tone="error">{errorMessage(profile.error)}</Notice>}
     {profile.status === 'ready' && <ul className="mb-4 flex flex-wrap gap-2 text-xs">
@@ -62,12 +68,14 @@ const AtAGlance = () => {
   </Card>;
 };
 
+// Small district map of the latest location report.
 const PlacesPreview = () => {
   const reports = useApi(() => meApi.demoSignalReports('LOCATION'), []);
   const address = useApi(() => meApi.address(), []);
   const report = reports.status === 'ready' ? reports.data[0] : null;
   const visits = Array.isArray(report?.visits) ? report.visits as Record<string, unknown>[] : [];
   const home = address.status === 'ready' && address.data.available ? districtId(address.data.districtId) : null;
+
   return <Card title="Where you spend time" icon="pin" footer={<Link to={sectionUrl('activity')} className="font-medium text-primary hover:text-primary-600">{report ? 'Open activity →' : 'Analyze your visits →'}</Link>}>
     {reports.status === 'loading' && <Loading />}
     {reports.status === 'ready' && !report && <p className="text-sm text-gray-600">Run a visit analysis to see your most visited Budapest districts here.</p>}
@@ -84,6 +92,7 @@ const AccountDashboard = () => {
   const activeSection: DashboardSection = socialReturn ? 'activity' : LEGACY[params.get('section') ?? ''] ?? 'overview';
   const refreshFinancials = () => setFinancialRefresh((value) => value + 1);
 
+  // Start each tab at the top of the page.
   useEffect(() => { window.scrollTo(0, 0); }, [activeSection]);
 
   return <Page title={`Hello, ${user?.displayName ?? ''}`}

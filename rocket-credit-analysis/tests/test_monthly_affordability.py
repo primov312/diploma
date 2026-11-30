@@ -5,6 +5,7 @@ from app.rules.affordability_v2 import calculate_affordability
 from app.policy import load_policy
 
 
+# Itemized renting inputs with district references; keyword arguments override single fields.
 def inputs(**updates):
     values = dict(monthlyNetIncome='3000', housingSituation='RENTING', expenseMode='ITEMIZED',
                   housingCost='500', groceriesCost='100', utilitiesCost='50', transportCost='20',

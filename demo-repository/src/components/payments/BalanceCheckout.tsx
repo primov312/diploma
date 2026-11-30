@@ -5,6 +5,7 @@ import { paymentsApi } from '../../api/payments';
 import { useFinancial, usePaymentAction } from '../../hooks/useFinancial';
 import { Card, Loading, Notice } from '../app/Ui';
 import { exactMoney } from './PaymentUi';
+// Pay for one product from the wallet balance, with a link to top up when the balance is too low.
 export default function BalanceCheckout({ product, partner, close }: { product: Pick<Product, 'id' | 'name' | 'price'>; partner: string; close: () => void }) {
   const wallet = useFinancial(paymentsApi.wallet); const action = usePaymentAction(); const [receipt, setReceipt] = useState<number>();
   const returnTo = `/marketplace?pay=${product.id}`;

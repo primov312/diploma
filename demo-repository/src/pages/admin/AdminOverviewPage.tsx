@@ -6,13 +6,17 @@ import { Pill, Tile } from '../../components/app/Staff';
 import { errorMessage, useApi } from '../../hooks/useApi';
 import { STATUS_TEXT } from '../../utils/reasons';
 
+// Headings for the per-role user counts.
 const ROLE_TITLE = { CUSTOMER: 'Customers', SELLER: 'Sellers', ADMIN: 'Administrators' } as const;
 
+// Platform-wide counts: users, decisions, reviews, loans and service health.
 const AdminOverviewPage = () => {
   const overview = useApi(() => adminApi.overview(), []);
+
   if (overview.status === 'loading') return <Page title="Platform overview"><Loading /></Page>;
   if (overview.status === 'error') return <Page title="Platform overview"><Notice tone="error">{errorMessage(overview.error)}</Notice></Page>;
   const o = overview.data;
+
   return <Page title="Platform overview" subtitle="Accounts, decisions, credits and service health. Counts only; no customer data.">
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Tile label="Open reviews" value={<Link to="/admin/reviews" className="underline decoration-dotted">{o.reviews.open}</Link>}

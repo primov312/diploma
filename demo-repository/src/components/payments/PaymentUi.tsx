@@ -1,9 +1,11 @@
 import { Link, NavLink } from 'react-router-dom';
 import { formatCurrency } from '../../utils/format';
 import type { Schedule } from '../../api/payments';
+// Format a USD amount from the API as HUF.
 export const money = (value: string | number) => formatCurrency(Number(value));
 /** Payment confirmations use the same HUF display; the exact USD amount stays in the ledger. */
 export const exactMoney = money;
+// Coloured payment status label and a link to add demo money.
 export const PaymentStatus = ({ value }: { value: string }) => <span className={`inline-flex rounded border px-2 py-1 text-xs font-semibold ${value === 'OVERDUE' ? 'border-error-200 text-error-700' : value === 'PAID' || value === 'SETTLED_EARLY' ? 'border-success-200 text-success-700' : 'border-gray-200 text-gray-700'}`}>{value.toLowerCase().replaceAll('_', ' ')}</span>;
 export const TopUpLink = () => <Link to="/balance#top-up" className="font-semibold underline">Add demo money</Link>;
 
@@ -13,6 +15,7 @@ export const WalletTabs = () => <nav aria-label="Wallet" className="mb-6 flex ga
     <NavLink key={to} to={to} className={({ isActive }) => `-mb-px flex min-h-11 items-center border-b-2 px-4 text-sm font-semibold ${isActive ? 'border-primary text-primary' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>{label}</NavLink>)}
 </nav>;
 
+// Table of the installments in a credit schedule, with totals.
 export function ScheduleReview({ schedule }: { schedule: Schedule }) {
   return <div className="space-y-4">
     <dl className="grid gap-4 sm:grid-cols-3">

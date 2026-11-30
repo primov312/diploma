@@ -29,6 +29,7 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 
+/** Monthly living costs: postcode lookup, profiles, verification, dataset refresh and the activity forecast. */
 @TestPropertySource(properties = {"rocket.monthly-costs.rollout-delay=3600000", "rocket.affordability.poll-delay=3600000"})
 class MonthlyLivingCostsIntegrationTest extends AbstractIntegrationTest {
     @Autowired JdbcTemplate jdbc;
@@ -45,6 +46,7 @@ class MonthlyLivingCostsIntegrationTest extends AbstractIntegrationTest {
     JsonNode snapshot;
     String version;
 
+    /** Publish a fresh copy of the committed snapshot as the active dataset before each test. */
     @BeforeEach
     void setup() throws Exception {
         snapshot = mapper.readTree(Path.of("../scripts/data/budapest-monthly-living-costs-2026-10-03.json").toFile());
@@ -77,9 +79,11 @@ class MonthlyLivingCostsIntegrationTest extends AbstractIntegrationTest {
                 new BigDecimal("100"), new BigDecimal("100"), new BigDecimal("16.66"), Map.of(), List.of()));
     }
 
+    /** Deactivate the test datasets again. */
     @AfterEach
     void cleanup() { jdbc.update("UPDATE monthly_living_cost_datasets SET active=FALSE WHERE active"); }
 
+    /** Insert a dataset with its rows and return its version. */
     String publish(JsonNode snapshot) {
         String version = "monthly-test-" + UUID.randomUUID();
         jdbc.update("INSERT INTO monthly_living_cost_datasets(dataset_version,housing_dataset_version,content_checksum,snapshot) VALUES(?,?,?,?::jsonb)",
@@ -116,6 +120,7 @@ class MonthlyLivingCostsIntegrationTest extends AbstractIntegrationTest {
         return user;
     }
 
+    /** Mark the user's address verified and recalculate. */
     void verified(long user) {
         jdbc.update("""
                 INSERT INTO address_verifications(user_id,address_revision,status,scenario_id,checks,evidence,data_source)
@@ -124,6 +129,7 @@ class MonthlyLivingCostsIntegrationTest extends AbstractIntegrationTest {
         jobs.recalculate(user);
     }
 
+    /** The saved profile as a save request. */
     ObjectNode draft(long user) {
         ObjectNode request = costs.profileJson(costs.savedProfile(user));
         request.put("expectedRevision", request.path("revision").asInt());

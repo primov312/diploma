@@ -20,11 +20,13 @@ public class PartnerController {
         this.products = products;
     }
 
+    /** All active partners. */
     @GetMapping
     public List<PartnerDtos.PartnerSummary> list() {
         return partners.findAll().stream().filter(PartnerEntity::isActive).map(PartnerDtos.PartnerSummary::from).toList();
     }
 
+    /** One active partner with its active products. */
     @GetMapping("/{slug}")
     public PartnerDtos.PartnerDetail get(@PathVariable String slug) {
         var p = partners.findBySlug(slug).filter(PartnerEntity::isActive).orElseThrow(() -> ApiException.notFound("Partner"));

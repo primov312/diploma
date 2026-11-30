@@ -41,6 +41,7 @@ export default function LocalDropdown({
   const menuOptions = placeholder ? [{ value: '', label: placeholder }, ...options] : options;
   const selected = options.find((option) => option.value === value);
 
+  // Close the menu on an outside click or Escape.
   useEffect(() => {
     if (!open) return;
     const closeOnOutsideClick = (event: MouseEvent) => {
@@ -60,16 +61,19 @@ export default function LocalDropdown({
     };
   }, [open]);
 
+  // Move keyboard focus to the highlighted option.
   useEffect(() => {
     if (open) optionRefs.current[activeIndex]?.focus();
   }, [open, activeIndex]);
 
+  // Open the menu with the current value highlighted.
   const showMenu = () => {
     const index = Math.max(0, menuOptions.findIndex((option) => option.value === value));
     setActiveIndex(index);
     setOpen(true);
   };
 
+  // Arrow keys, Enter and Space open the menu from the button.
   const onButtonKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
       event.preventDefault();
@@ -77,6 +81,7 @@ export default function LocalDropdown({
     }
   };
 
+  // Arrow, Home and End keys move through options; Tab closes the menu.
   const onOptionKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -89,6 +94,7 @@ export default function LocalDropdown({
     }
   };
 
+  // Choose an option and return focus to the button.
   const selectOption = (option: DropdownOption) => {
     onValueChange(option.value);
     setOpen(false);

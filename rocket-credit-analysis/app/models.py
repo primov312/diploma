@@ -16,6 +16,7 @@ from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+# Account facts used by the profile rules.
 class ProfileFeatures(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -38,6 +39,7 @@ class HistoryFeatures(BaseModel):
     totalOrders12m: int = Field(..., ge=0)
 
 
+# Monthly money figures used by the legacy affordability rule.
 class FinanceFeatures(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -70,6 +72,7 @@ class AffordabilityInputs(BaseModel):
     generation: Optional[int] = Field(None, ge=1)
 
 
+# Repayment plan chosen by the customer; weekly plans allow at most 3 installments.
 class RepaymentTerms(BaseModel):
     model_config = ConfigDict(extra="forbid")
     termUnit: Literal["WEEK", "MONTH"]
@@ -84,6 +87,7 @@ class RepaymentTerms(BaseModel):
         return self
 
 
+# Request body for /affordability.
 class AffordabilityRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -91,6 +95,7 @@ class AffordabilityRequest(BaseModel):
     repaymentTerms: Optional[RepaymentTerms] = None
 
 
+# Affordability estimate returned to the backend.
 class AffordabilityResponse(BaseModel):
     formulaVersion: str
     policyVersion: str
@@ -103,6 +108,7 @@ class AffordabilityResponse(BaseModel):
     reasons: List[str]
 
 
+# Request body for /score: the requested amount plus the optional feature sections.
 class ScoreRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -120,18 +126,21 @@ class ScoreRequest(BaseModel):
     repaymentTerms: Optional[RepaymentTerms] = None
 
 
+# Final outcome of a credit decision.
 class DecisionStatus(str, Enum):
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
     REVIEW = "REVIEW"
 
 
+# Whether the AI model was asked for and actually used.
 class AiStatus(str, Enum):
     NOT_REQUESTED = "NOT_REQUESTED"
     UNAVAILABLE = "UNAVAILABLE"  # requested, model missing/failed -> rules only
     APPLIED = "APPLIED"
 
 
+# Score, weight and explanation of one factor in the decision.
 class FactorResult(BaseModel):
     score: Optional[float] = None
     weight: float
@@ -139,6 +148,7 @@ class FactorResult(BaseModel):
     details: Dict[str, float | int | bool | str | None] = {}
 
 
+# Response of /score: the decision, its reasons and how each factor contributed.
 class ScoreResponse(BaseModel):
     decisionStatus: DecisionStatus
     score: float = Field(..., ge=0.0, le=1.0)

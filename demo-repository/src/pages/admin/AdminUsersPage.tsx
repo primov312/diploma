@@ -8,6 +8,7 @@ import { Card, Empty, Loading, Notice, Page } from '../../components/app/Ui';
 import { DataTable, Pager, Pill, Td, dateTime } from '../../components/app/Staff';
 import { errorMessage, useApi } from '../../hooks/useApi';
 
+// Users per page, and the role filter options.
 const SIZE = 25;
 const ROLES: Role[] = ['CUSTOMER', 'SELLER', 'ADMIN'];
 
@@ -19,6 +20,7 @@ const CreateSeller = ({ onDone }: { onDone: (message: string) => void }) => {
   const [saving, setSaving] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
   const invalid = !/^\S+@\S+\.\S+$/.test(form.email) || !form.displayName.trim() || !form.partnerId || form.password.length < 8 || form.password.length > 72;
+  // Create the seller and report the result.
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (invalid || saving) return;
@@ -30,6 +32,7 @@ const CreateSeller = ({ onDone }: { onDone: (message: string) => void }) => {
     } catch (e) { setError(e instanceof Error ? e.message : 'The seller was not created.'); }
     finally { setSaving(false); }
   };
+
   return <Card title="Create a seller account" icon="building" className="mb-6">
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit} noValidate>
       <label className="text-sm text-gray-700">E-mail<input type="email" autoComplete="off" className="form-input mt-1 w-full" value={form.email} onChange={(e) => set('email')(e.target.value)} /></label>
@@ -52,15 +55,18 @@ const CreateSeller = ({ onDone }: { onDone: (message: string) => void }) => {
   </Card>;
 };
 
+// Set a new temporary password for one user.
 const ResetPassword = ({ user, onDone }: { user: AdminUser; onDone: (message: string) => void }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Send the new password.
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     try { await adminApi.resetPassword(user.id, password); onDone(`New temporary password set for ${user.email}.`); }
     catch (e) { setError(e instanceof Error ? e.message : 'The password was not changed.'); }
   };
+
   return <form onSubmit={submit} className="mt-2 flex flex-wrap items-end gap-2" noValidate>
     <label className="text-xs text-gray-700">New temporary password for {user.email}
       <input type="password" autoComplete="new-password" className="form-input mt-1 block w-56" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
@@ -71,6 +77,7 @@ const ResetPassword = ({ user, onDone }: { user: AdminUser; onDone: (message: st
   </form>;
 };
 
+// All user accounts with search, role filter, enable/disable and password reset.
 const AdminUsersPage = () => {
   const { user: me } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -82,8 +89,10 @@ const AdminUsersPage = () => {
   const [resetting, setResetting] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Users matching the current filters.
   const users = useApi(() => adminApi.users({ role, q: search, page, size: SIZE }), [role, search, page]);
 
+  // Close any open form, show a message and reload the list.
   const done = (text: string) => { setCreating(false); setResetting(null); setMessage(text || null); users.reload(); };
   const [confirming, setConfirming] = useState<number | null>(null);
   const toggle = async (u: AdminUser) => {

@@ -8,9 +8,11 @@ import { Empty, Loading, Notice } from '../app/Ui';
 import LocalDropdown from '../common/LocalDropdown';
 import { money, PaymentStatus } from './PaymentUi';
 
+// Readable names for activity kinds.
 const KINDS: Record<string, string> = { TOP_UP: 'Top-up', PURCHASE: 'Purchase', FINANCED_PURCHASE: 'Purchase on credit', REPAYMENT: 'Repayment', EARLY_SETTLEMENT: 'Early settlement' };
 const kindLabel = (kind: string) => KINDS[kind] ?? kind.toLowerCase().replaceAll('_', ' ');
 
+// Table of wallet activity rows.
 export function ActivityTable({ items }: { items: Activity[] }) {
   return <div className="overflow-x-auto" role="region" aria-label="Activity history table" tabIndex={0}>
     <table className="w-full text-left text-sm"><caption className="sr-only">Demo purchases and balance activity</caption>
@@ -33,11 +35,13 @@ export function ActivityTable({ items }: { items: Activity[] }) {
   </div>;
 }
 
+// Filterable, paged wallet activity; `compact` shows only the latest five rows.
 export default function ActivityHistory({ compact = false }: { compact?: boolean }) {
   const [partner, setPartner] = useState(''), [kind, setKind] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState(''), [page, setPage] = useState(0);
   const partners = useApi(partnersApi.list, []);
   const list = useFinancial(() => paymentsApi.history({ partner, kind, from, to, page, size: compact ? 5 : 25 }), [partner, kind, from, to, page, compact]);
   const update = (set: (value: string) => void) => (value: string) => { set(value); setPage(0); };
+
   return <div className="space-y-4">
     {!compact && <div className="flex flex-wrap items-end gap-3">
       <label className="text-sm font-medium">Type<LocalDropdown id="history-kind" aria-label="Activity" value={kind} onValueChange={update(setKind)} placeholder="All activity" className="mt-1 w-48" options={[{ value: '', label: 'All activity' }, ...Object.entries(KINDS).map(([value, label]) => ({ value, label }))]} /></label>

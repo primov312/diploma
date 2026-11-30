@@ -23,6 +23,7 @@ class FootprintErasure {
         this.connections = connections;
     }
 
+    /** Delete reports and the Facebook connection, and invalidate running jobs. */
     @EventListener
     void onWithdrawn(ConsentWithdrawnEvent event) {
         if (event.purpose() != ConsentPurpose.DIGITAL_FOOTPRINT) return;

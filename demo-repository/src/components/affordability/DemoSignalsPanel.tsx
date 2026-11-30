@@ -11,6 +11,7 @@ import LocalDropdown from '../common/LocalDropdown';
 import { BudapestDistrictMap, countVisits, districtId } from '../map/BudapestDistrictMap';
 import { LocationPricingSummary, LocationVisitBenchmark } from './LocationBenchmarkPrices';
 
+// Display names for AI providers and the selectable demo scenarios.
 const PROVIDER_NAMES: Record<string, string> = { TYPESAFE: 'Jev' };
 
 const LOCATION_SCENARIOS = [
@@ -27,15 +28,18 @@ const SOCIAL_SCENARIOS = [
   { value: 'sparse', label: 'Very few posts' },
   { value: 'injection', label: 'Prompt-injection test' },
 ];
+// Special social scenarios: the connected Facebook account and a public page read by the collector.
 const LIVE_SCENARIO = 'facebook-live';
 const PAGE_SCENARIO = 'public-page';
 const DEMO_PAGE = 'http://collector:8100/demo-source/ordinary';
+// Text and colour for the declared-district comparison result.
 const COMPARISON: Record<string, { text: string; tone: string }> = {
   MATCHES_DECLARED_DISTRICT: { text: 'Matches your address', tone: 'border-success-100 bg-success-50 text-success-700' },
   DOES_NOT_MATCH_DECLARED_DISTRICT: { text: 'Differs from your address', tone: 'border-warning-100 bg-warning-50 text-warning-700' },
   NO_DECLARED_DISTRICT: { text: 'No address saved', tone: 'border-gray-200 bg-gray-50 text-gray-700' },
   INSUFFICIENT_HISTORY: { text: 'Not enough visits yet', tone: 'border-gray-200 bg-gray-50 text-gray-700' },
 };
+// Messages shown after returning from the Facebook connect flow.
 const CONNECT_OUTCOMES: Record<string, { tone: 'info' | 'error' | 'warning'; text: string }> = {
   connected: { tone: 'info', text: 'Facebook connected. You can analyze your posts now.' },
   denied: { tone: 'warning', text: 'Facebook login was cancelled. Nothing was connected.' },
@@ -44,11 +48,14 @@ const CONNECT_OUTCOMES: Record<string, { tone: 'info' | 'error' | 'warning'; tex
   linked: { tone: 'error', text: 'That Facebook account is already linked to another user.' },
   error: { tone: 'error', text: 'Facebook connection failed. Please try again.' },
 };
+// Social metrics shown as key figures.
 const KEY_METRICS: [string, string][] = [['postCount', 'Posts'], ['reactionCount', 'Reactions'], ['repeatedTextCount', 'Repeated posts'], ['distinctLocations', 'Places']];
 
+// Small helpers for error text and for reading lists out of untyped reports.
 const asError = (cause: unknown) => errorMessage(cause instanceof Error ? cause : new Error(String(cause)));
 const asList = (value: unknown) => (Array.isArray(value) ? value : []) as Record<string, unknown>[];
 
+// Run a location scenario and show the visits by district, with benchmark prices.
 function LocationCard({ onUpdated }: { onUpdated: () => void }) {
   const reports = useApi(() => meApi.demoSignalReports('LOCATION'), []);
   const address = useApi(() => meApi.address(), []);
@@ -58,6 +65,7 @@ function LocationCard({ onUpdated }: { onUpdated: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Run the selected scenario and refresh the report list.
   const run = async () => {
     setBusy(true); setError('');
     try { setFresh((await meApi.runLocation(scenario)).report); setSelected(null); reports.reload(); onUpdated(); }
@@ -116,6 +124,7 @@ function LocationCard({ onUpdated }: { onUpdated: () => void }) {
   </Card>;
 }
 
+// Run a social analysis (demo profile, connected Facebook account or public page) and show its findings.
 function SocialCard() {
   const reports = useApi(() => meApi.demoSignalReports('SOCIAL'), []);
   const connection = useApi(() => meApi.socialConnection(), []);
@@ -129,6 +138,7 @@ function SocialCard() {
   const connected = connection.status === 'ready' && connection.data.connected;
   const scenario = choice || (connected ? LIVE_SCENARIO : SOCIAL_SCENARIOS[0].value);
 
+  // Wrap an action with a busy flag and error handling.
   const act = async (kind: string, work: () => Promise<void>) => {
     setBusy(kind); setError('');
     try { await work(); } catch (cause) { setError(asError(cause)); } finally { setBusy(''); }
@@ -197,6 +207,7 @@ export function DemoSignalsPanel({ onUpdated = () => {} }: { onUpdated?: () => v
   const [error, setError] = useState('');
   const footprint = consents.status === 'ready' ? consents.data.consents.find((item) => item.purpose === 'DIGITAL_FOOTPRINT') : undefined;
 
+  // Give the digital-footprint consent from inside the panel.
   const agree = async () => {
     setSaving(true); setError('');
     try { await consentsApi.set('DIGITAL_FOOTPRINT', true); consents.reload(); }

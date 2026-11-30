@@ -6,8 +6,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+/** HTTP client for the footprint collector. */
 @Configuration
 class CollectorClientConfig {
+    /** Client with the collector's base URL, timeouts and shared-secret header. */
     @Bean
     RestClient collectorRestClient(CollectorProperties props, RestClient.Builder builder) {
         var factory = new SimpleClientHttpRequestFactory();

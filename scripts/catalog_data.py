@@ -100,6 +100,7 @@ PRODUCTS = [
 ]
 
 
+# Self-check: 30 products per partner and no duplicate fixture IDs.
 if __name__ == "__main__":
     from collections import Counter
     counts = Counter(item[0].split("-", 1)[0] for item in PRODUCTS)

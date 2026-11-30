@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Creates accounts and reads users. */
 @Service
 public class UserService {
     private final UserRepository users;
@@ -26,6 +27,7 @@ public class UserService {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
+    /** Public sign-up: always a customer. */
     @Transactional
     public UserEntity register(String email, String rawPassword, String displayName) {
         return create(email, rawPassword, displayName, Role.CUSTOMER);
@@ -51,6 +53,7 @@ public class UserService {
         }
     }
 
+    /** The user, or 404. */
     @Transactional(readOnly = true)
     public UserEntity requireById(Long id) {
         return users.findById(id).orElseThrow(() -> ApiException.notFound("User"));

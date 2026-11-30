@@ -9,18 +9,22 @@ import typesafe_sdk
 from app.analyses import jev
 from app.settings import Settings
 
+# Folder with the demo sample images shared with the frontend.
 ASSETS = Path(__file__).resolve().parents[2] / "demo-repository/src/assets"
 
 
+# Read a sample image from the frontend assets as base64.
 def asset(name: str) -> str:
     return base64.b64encode((ASSETS / name).read_bytes()).decode()
 
 
+# Settings for AI mode with a fake API key.
 def jev_settings(**overrides) -> Settings:
     values = {"demo_provider_mode": "AI", "typesafe_api_key": "test-key"}
     return Settings(**{**values, **overrides})
 
 
+# Builders for the three kinds of Jev answers (noul, choice, score) in the API's JSON shape.
 def noul(p: float) -> dict:
     return {"type": "noul", "noul": p}
 

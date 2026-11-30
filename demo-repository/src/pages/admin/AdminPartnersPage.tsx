@@ -5,12 +5,14 @@ import { Card, Loading, Notice, Page } from '../../components/app/Ui';
 import { DataTable, Money, Pill, Td } from '../../components/app/Staff';
 import { errorMessage, useApi } from '../../hooks/useApi';
 
+// Inline form to rename a partner, change its credit cap or (de)activate it.
 const PartnerEditor = ({ partner, onDone }: { partner: AdminPartner; onDone: (message: string) => void }) => {
   const [name, setName] = useState(partner.displayName);
   const [cap, setCap] = useState(partner.amountCap.toFixed(2));
   const [active, setActive] = useState(partner.active);
   const [error, setError] = useState<string | null>(null);
   const capValid = /^\d+(\.\d{1,2})?$/.test(cap.trim()) && Number(cap) > 0;
+  // Save the changes; the cap must be a positive amount with at most two decimals.
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim() || !capValid) return;
@@ -18,6 +20,7 @@ const PartnerEditor = ({ partner, onDone }: { partner: AdminPartner; onDone: (me
     try { await adminApi.updatePartner(partner.id, { displayName: name.trim(), amountCap: Number(cap), active }); onDone(`${name.trim()} saved.`); }
     catch (e) { setError(e instanceof Error ? e.message : 'Saving failed.'); }
   };
+
   return <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-[1fr_10rem_auto]" noValidate aria-label={`Edit ${partner.displayName}`}>
     <label className="text-xs text-gray-700">Display name<input className="form-input mt-1 w-full" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
     <label className="text-xs text-gray-700">Financing limit (USD)<input inputMode="decimal" className="form-input mt-1 w-full" value={cap} onChange={(e) => setCap(e.target.value)}
@@ -32,6 +35,7 @@ const PartnerEditor = ({ partner, onDone }: { partner: AdminPartner; onDone: (me
   </form>;
 };
 
+// All partner stores with their limits and product/seller counts.
 const AdminPartnersPage = () => {
   const partners = useApi(() => adminApi.partners(), []);
   const [editing, setEditing] = useState<number | null>(null);

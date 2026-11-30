@@ -4,6 +4,7 @@ package com.rocketcredit.backend.users;
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
+/** A user account of any role. */
 @Entity
 @Table(name = "users")
 public class UserEntity {
@@ -32,8 +33,10 @@ public class UserEntity {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    // JPA needs a no-argument constructor.
     protected UserEntity() {}
 
+    /** Customer account from public sign-up. */
     public UserEntity(String email, String passwordHash, String displayName) {
         this.email = email;
         this.passwordHash = passwordHash;
@@ -52,6 +55,7 @@ public class UserEntity {
         this.createdAt = createdAt;
     }
 
+    // Getters and setters.
     public Long getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }

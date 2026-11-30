@@ -26,6 +26,7 @@ class SocialConnectionFlowTest extends AbstractIntegrationTest {
 
     @MockBean FacebookClient facebook;
 
+    /** Start the connect flow and return the state value. */
     private String start(MockHttpSession session) throws Exception {
         when(facebook.authorizeUrl(anyString())).thenAnswer(inv -> "https://facebook.test/dialog?state=" + inv.getArgument(0));
         String body = mvc.perform(withCsrf(post("/api/me/social-connection/facebook/start"), fetchCsrf()).session(session))

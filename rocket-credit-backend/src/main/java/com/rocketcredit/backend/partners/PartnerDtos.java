@@ -3,15 +3,18 @@ package com.rocketcredit.backend.partners;
 import java.math.BigDecimal;
 import java.util.List;
 
+/** Response bodies of the partner and catalog endpoints. */
 public final class PartnerDtos {
     private PartnerDtos() {}
 
+    /** A partner in the store list. */
     public record PartnerSummary(Long id, String slug, String displayName, BigDecimal amountCap, String currency) {
         static PartnerSummary from(PartnerEntity p) {
             return new PartnerSummary(p.getId(), p.getSlug(), p.getDisplayName(), p.getAmountCap(), p.getCurrency());
         }
     }
 
+    /** A product as shown in a store. */
     public record Product(Long id, String fixtureId, String name, String description, String category,
                           String imagePath, String imageAlt, BigDecimal price, String currency) {
         static Product from(ProductEntity p) {
@@ -31,6 +34,7 @@ public final class PartnerDtos {
         }
     }
 
+    /** A partner with its products. */
     public record PartnerDetail(Long id, String slug, String displayName, BigDecimal amountCap, String currency,
                                 List<Product> products) {}
 }

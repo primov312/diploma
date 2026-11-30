@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from html import escape
 
+# robots.txt of the demo site: profiles are readable, /private/ is not.
 ROBOTS_TXT = "User-agent: *\nAllow: /demo-source/\nDisallow: /private/\n"
 
+# Synthetic profiles: (date, location, reactions, text, comments) per post.
 PROFILES: dict[str, dict] = {
     "ordinary": {"name": "Demo profile: ordinary", "posts": [
         ("2026-08-02", "Budapest V", 18, "Afternoon walk near the river.", ["Nice view"]),
@@ -24,10 +26,12 @@ PROFILES: dict[str, dict] = {
 }
 
 
+# Render a demo profile as HTML in the rocket-profile-v1 format; None for an unknown slug.
 def render(slug: str) -> str | None:
     profile = PROFILES.get(slug)
     if profile is None:
         return None
+
     articles = []
     for date, location, reactions, text, comments in profile["posts"]:
         attrs = f'class="post" data-date="{escape(date)}" data-reactions="{reactions}"'
@@ -35,6 +39,7 @@ def render(slug: str) -> str | None:
             attrs += f' data-location="{escape(location)}"'
         items = "".join(f'<li class="comment">{escape(c)}</li>' for c in comments)
         articles.append(f"<article {attrs}><p class=\"post-text\">{escape(text)}</p><ul>{items}</ul></article>")
+
     return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             f"<title>{escape(profile['name'])}</title></head><body><h1>{escape(profile['name'])}</h1>"
             + "".join(articles) + "</body></html>")

@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AdminAccountService {
+    // Shared SELECT for administrator user rows (never the password hash).
     private static final String USER_SELECT = """
             SELECT u.id, u.email, u.display_name, u.role, u.enabled, u.created_at, p.slug, p.display_name AS partner_name
             FROM users u LEFT JOIN seller_accounts s ON s.user_id = u.id LEFT JOIN partners p ON p.id = s.partner_id""";
@@ -39,6 +40,7 @@ public class AdminAccountService {
         this.audit = audit;
     }
 
+    /** Search users by role and name/e-mail, one page at a time. */
     @Transactional(readOnly = true)
     public AdminDtos.Page<AdminDtos.User> list(String role, String q, int page, int size) {
         Paging.check(page, size);
@@ -62,12 +64,14 @@ public class AdminAccountService {
         return new AdminDtos.Page<>(items, page, size, total);
     }
 
+    /** Map a user row to its DTO. */
     private static AdminDtos.User row(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new AdminDtos.User(rs.getLong("id"), rs.getString("email"), rs.getString("display_name"), rs.getString("role"),
                 rs.getBoolean("enabled"), rs.getObject("created_at", java.time.OffsetDateTime.class),
                 rs.getString("slug"), rs.getString("partner_name"));
     }
 
+    /** One user by id, or 404. */
     private AdminDtos.User user(long id) {
         return jdbc.query(USER_SELECT + " WHERE u.id = ?", (rs, n) -> row(rs), id)
                 .stream().findFirst().orElseThrow(() -> ApiException.notFound("User"));
@@ -82,6 +86,7 @@ public class AdminAccountService {
         String slug = jdbc.query("SELECT slug FROM partners WHERE id = ?", (rs, n) -> rs.getString(1), body.partnerId())
                 .stream().findFirst().orElseThrow(() -> ApiException.badRequest("UNKNOWN_PARTNER", "Unknown partner."));
         var created = users.create(body.email(), body.password(), body.displayName(), Role.SELLER);
+
         jdbc.update("INSERT INTO seller_accounts(user_id, partner_id) VALUES (?, ?)", created.getId(), body.partnerId());
         audit.record(admin, "ADMIN_SELLER_CREATED", "USER", created.getId(), Map.of("email", created.getEmail(), "partner", slug));
         return user(created.getId());
@@ -91,12 +96,14 @@ public class AdminAccountService {
     public AdminDtos.User setEnabled(AuthenticatedUser admin, long id, boolean enabled) {
         // Lock the enabled administrators first, so two administrators disabling each other cannot both succeed.
         var enabledAdmins = jdbc.queryForList("SELECT id FROM users WHERE role = 'ADMIN' AND enabled ORDER BY id FOR UPDATE", Long.class);
+
         var target = user(id);
         if (!enabled) {
             if (id == admin.getId()) throw ApiException.conflict("OWN_ACCOUNT", "You cannot disable your own account.");
             if ("ADMIN".equals(target.role()) && target.enabled() && enabledAdmins.stream().noneMatch(other -> other != id))
                 throw ApiException.conflict("LAST_ADMIN", "The last enabled administrator cannot be disabled.");
         }
+
         if (target.enabled() != enabled) {
             jdbc.update("UPDATE users SET enabled = ? WHERE id = ?", enabled, id);
             audit.record(admin, enabled ? "ADMIN_USER_ENABLED" : "ADMIN_USER_DISABLED", "USER", id, Map.of("role", target.role()));

@@ -39,18 +39,22 @@ public class FacebookClient {
         public PermissionMissingException() { super("Facebook permission missing"); }
     }
 
+    /** An access token and its expiry. */
     public record TokenResult(String accessToken, Instant expiresAt) {}
+    /** The Facebook user id and name. */
     public record Profile(String id, String name) {}
 
     private final SocialProperties props;
     private final RestClient http;
     private final ObjectMapper mapper;
 
+    /** Spring constructor. */
     @org.springframework.beans.factory.annotation.Autowired
     public FacebookClient(SocialProperties props, RestClient.Builder builder, ObjectMapper mapper) {
         this(props, build(props, builder), mapper);
     }
 
+    /** RestClient with the Graph API base URL and timeouts. */
     private static RestClient build(SocialProperties props, RestClient.Builder builder) {
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(java.time.Duration.ofSeconds(5));
@@ -58,16 +62,19 @@ public class FacebookClient {
         return builder.clone().baseUrl(graphBase(props)).requestFactory(factory).build();
     }
 
+    /** Test constructor with a given HTTP client. */
     FacebookClient(SocialProperties props, RestClient http, ObjectMapper mapper) {
         this.props = props;
         this.http = http;
         this.mapper = mapper;
     }
 
+    /** Graph API base URL including the API version. */
     static String graphBase(SocialProperties props) {
         return props.graphBaseUrl().replaceAll("/+$", "") + "/" + props.graphVersion();
     }
 
+    /** Facebook Login URL for the authorization-code flow. */
     public String authorizeUrl(String state) {
         return "https://www.facebook.com/" + props.graphVersion() + "/dialog/oauth"
                 + "?client_id=" + enc(props.metaAppId())
@@ -79,6 +86,7 @@ public class FacebookClient {
                 + "&auth_type=rerequest";
     }
 
+    /** Exchange the authorization code for an access token. */
     public TokenResult exchangeCode(String code) {
         JsonNode body = get("/oauth/access_token", Map.of("client_id", props.metaAppId(),
                 "client_secret", props.metaAppSecret(), "redirect_uri", props.redirectUri(), "code", code));
@@ -88,6 +96,7 @@ public class FacebookClient {
         return new TokenResult(token, seconds > 0 ? Instant.now().plusSeconds(seconds) : null);
     }
 
+    /** The owner's id and name. */
     public Profile me(String token) {
         JsonNode body = get("/me", Map.of("fields", "id,name", "access_token", token));
         return new Profile(body.path("id").asText(), body.path("name").asText(null));
@@ -103,6 +112,7 @@ public class FacebookClient {
         return granted;
     }
 
+    /** The owner's recent posts in the analysis-service format. */
     public List<ObjectNode> fetchPosts(String token) {
         JsonNode body = get("/me/posts", Map.of("limit", String.valueOf(MAX_POSTS), "access_token", token,
                 "fields", "id,created_time,message,story,place{name,location{city}},"
@@ -150,6 +160,7 @@ public class FacebookClient {
         return posts;
     }
 
+    /** Facebook timestamp → ISO-8601; null when unparseable. */
     private static String isoTime(String value) {
         try {
             return OffsetDateTime.parse(value, GRAPH_TIME).toInstant().toString();
@@ -159,10 +170,12 @@ public class FacebookClient {
         }
     }
 
+    /** Cut text to a maximum length. */
     private static String truncate(String value, int max) {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
+    /** URI builder for a Graph API path with query parameters. */
     private static java.util.function.Function<org.springframework.web.util.UriBuilder, java.net.URI> uriFor(String path, Map<String, String> params) {
         return b -> {
             b.path(path);
@@ -171,6 +184,7 @@ public class FacebookClient {
         };
     }
 
+    /** GET a Graph API path; maps token and permission errors to their exceptions. */
     private JsonNode get(String path, Map<String, String> params) {
         try {
             JsonNode body = http.get().uri(uriFor(path, params)).retrieve().body(JsonNode.class);
@@ -188,6 +202,7 @@ public class FacebookClient {
         }
     }
 
+    /** The Graph API error code of a failed response. */
     private int graphErrorCode(RestClientResponseException e) {
         try {
             return mapper.readTree(e.getResponseBodyAsString()).path("error").path("code").asInt(0);
@@ -196,6 +211,7 @@ public class FacebookClient {
         }
     }
 
+    /** True for errors that mean the token is no longer valid. */
     private boolean isTokenError(RestClientResponseException e) {
         try {
             JsonNode error = mapper.readTree(e.getResponseBodyAsString()).path("error");
@@ -205,6 +221,7 @@ public class FacebookClient {
         }
     }
 
+    /** URL-encode a value. */
     private static String enc(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }

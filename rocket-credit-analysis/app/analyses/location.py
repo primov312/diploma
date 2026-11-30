@@ -7,12 +7,14 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+# Request body: which synthetic scenario to analyse and the district the customer declared.
 class LocationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     scenarioId: str = Field(..., min_length=1, max_length=60)
     declaredDistrict: str | None = Field(None, max_length=100)
 
 
+# One synthetic visit record.
 class LocationVisit(BaseModel):
     id: str
     district: str
@@ -21,6 +23,7 @@ class LocationVisit(BaseModel):
     departure: datetime
 
 
+# Summary of a scenario's visits and how they compare with the declared district.
 class LocationReport(BaseModel):
     scenarioId: str
     status: Literal["COMPLETE"]
@@ -35,6 +38,7 @@ class LocationReport(BaseModel):
     limitation: str
 
 
+# Synthetic visit records for each demo scenario.
 LOCATION_SCENARIOS: dict[str, list[dict]] = {
     "budapest-priced-month": [
         {"id": "month-grocery", "district": "Budapest II", "place": "Grocery store", "arrival": "2026-09-01T17:00:00Z", "departure": "2026-09-01T17:30:00Z"},
@@ -63,14 +67,18 @@ LOCATION_SCENARIOS: dict[str, list[dict]] = {
     ],
 }
 
+
+# Count visits per district and compare the most visited one with the declared district.
 def analyze_location(scenario_id: str, declared_district: str | None = None) -> LocationReport:
     if scenario_id not in LOCATION_SCENARIOS:
         raise ValueError("unknown location scenario")
     visits = [LocationVisit.model_validate(visit) for visit in LOCATION_SCENARIOS[scenario_id]]
+
     counts: dict[str, int] = {}
     for visit in visits:
         counts[visit.district] = counts.get(visit.district, 0) + 1
     frequent = max(counts, key=counts.get) if counts else None
+
     if len(visits) < 3:
         comparison = "INSUFFICIENT_HISTORY"
     elif declared_district is None:
@@ -79,6 +87,7 @@ def analyze_location(scenario_id: str, declared_district: str | None = None) -> 
         comparison = "MATCHES_DECLARED_DISTRICT"
     else:
         comparison = "DOES_NOT_MATCH_DECLARED_DISTRICT"
+
     times = [visit.arrival for visit in visits]
     return LocationReport(
         scenarioId=scenario_id, status="COMPLETE", observedFrom=min(times) if times else None,

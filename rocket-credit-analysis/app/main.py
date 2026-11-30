@@ -31,20 +31,24 @@ from app.rules.combiner import combine
 from app.rules.affordability_v2 import calculate_affordability
 from app.settings import Settings
 
+# FastAPI application and its JSON logger.
 app = FastAPI(title="Rocket Credit - Credit Analysis", version="2.0.0")
 logger = get_logger("credit-analysis")
 
 
+# Settings are read from the environment once and cached.
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
 
 
+# The active credit policy, loaded once from the policy file.
 @lru_cache
 def get_policy() -> Policy:
     return load_policy(get_settings().policy_path)
 
 
+# The trained model, loaded once; None when it is missing or broken.
 @lru_cache
 def get_model() -> Optional[Model]:
     """Trusted local artifact only; a missing file simply disables AI (rules keep working)."""
@@ -58,6 +62,7 @@ def get_model() -> Optional[Model]:
     return model
 
 
+# Dependency that checks the shared backend token on protected endpoints.
 def require_token(
     x_analysis_token: Optional[str] = Header(default=None),
     cfg: Settings = Depends(get_settings),
@@ -72,6 +77,7 @@ def require_token(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid analysis token")
 
 
+# Liveness check with the active policy and model versions.
 @app.get("/health")
 def health(policy: Policy = Depends(get_policy), model: Optional[Model] = Depends(get_model),
            cfg: Settings = Depends(get_settings)):
@@ -87,16 +93,19 @@ def health(policy: Policy = Depends(get_policy), model: Optional[Model] = Depend
     }
 
 
+# Return the active policy as JSON.
 @app.get("/policy", dependencies=[Depends(require_token)])
 def read_policy(policy: Policy = Depends(get_policy)):
     return policy.as_dict()
 
 
+# Score a credit request: rules always, plus the AI model when the request asks for it.
 @app.post("/score", response_model=ScoreResponse, dependencies=[Depends(require_token)])
 def score(req: ScoreRequest, policy: Policy = Depends(get_policy),
           model: Optional[Model] = Depends(get_model)) -> ScoreResponse:
     if req.affordability is not None and policy.version == "rules-v1" and req.repaymentTerms is None:
         req = req.model_copy(update={"affordability": None})
+
     ai = None
     if req.useAi and model is not None:
         try:
@@ -104,25 +113,30 @@ def score(req: ScoreRequest, policy: Policy = Depends(get_policy),
         except Exception as e:  # e.g. a section is missing -> rules only, recorded as UNAVAILABLE
             logger.warning("ai inference failed, using rules only: %s", e)
     # when useAi is False the model is never invoked
+
     result = combine(req, policy, ai=ai)
     log_decision(logger, request=req, result=result)
     return result
 
 
+# Estimate affordability; older policies use the v1 formula for the final amount.
 @app.post("/affordability", response_model=AffordabilityResponse, dependencies=[Depends(require_token)])
 def affordability(req: AffordabilityRequest, policy: Policy = Depends(get_policy)) -> AffordabilityResponse:
     """Pure version-dispatched estimate. It does not invoke or modify the risk model."""
     if req.repaymentTerms is not None or policy.version in ("rules-v2", "rules-v3", "rules-v4"):
         return calculate_affordability(req.inputs, policy.version, req.repaymentTerms)
+
     resolved = calculate_affordability(req.inputs, policy.version)
     if resolved.baseAmount is None:
         return resolved.model_copy(update={"formulaVersion": "affordability-v1"})
+
     income = resolved.breakdown["income"]
     expenses = resolved.breakdown["effectiveExpenses"]
     obligations = resolved.breakdown["obligations"]
     disposable = max(Decimal("0"), income - expenses - obligations)
     base = (disposable * Decimal(str(policy.affordability["demoMultiplier"]))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     partner = min(base, req.inputs.partnerCap).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
     return AffordabilityResponse(
         formulaVersion="affordability-v1", policyVersion=policy.version, termMonths=6,
         baseAmount=base, partnerAmount=partner,
@@ -131,6 +145,7 @@ def affordability(req: AffordabilityRequest, policy: Policy = Depends(get_policy
     )
 
 
+# Summarise a synthetic location scenario.
 @app.post("/demo-analysis/location", response_model=LocationReport, dependencies=[Depends(require_token)])
 def location_analysis(req: LocationRequest) -> LocationReport:
     try:
@@ -139,6 +154,7 @@ def location_analysis(req: LocationRequest) -> LocationReport:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="unknown synthetic location scenario") from exc
 
 
+# Analyse a synthetic social scenario.
 @app.post("/demo-analysis/social", response_model=SocialReport, dependencies=[Depends(require_token)])
 def social_analysis(req: ScenarioRequest, cfg: Settings = Depends(get_settings)) -> SocialReport:
     try:
@@ -147,6 +163,7 @@ def social_analysis(req: ScenarioRequest, cfg: Settings = Depends(get_settings))
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="unknown synthetic social scenario") from exc
 
 
+# Analyse real posts fetched by the backend.
 @app.post("/demo-analysis/social-account", response_model=SocialReport, dependencies=[Depends(require_token)])
 def social_account_analysis(req: SocialAccountRequest, cfg: Settings = Depends(get_settings)) -> SocialReport:
     """Analyze posts the backend fetched from the owner's connected account or from an allowed public page.
@@ -155,6 +172,7 @@ def social_account_analysis(req: SocialAccountRequest, cfg: Settings = Depends(g
     return analyze_posts(scenario, [post.model_dump() for post in req.posts], cfg, req.dataSource)
 
 
+# Check an uploaded address document against the saved address.
 @app.post("/demo-analysis/address", response_model=AddressExtraction, dependencies=[Depends(require_token)])
 def address_analysis(req: AddressImageRequest, cfg: Settings = Depends(get_settings)) -> AddressExtraction:
     try:
@@ -163,6 +181,7 @@ def address_analysis(req: AddressImageRequest, cfg: Settings = Depends(get_setti
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
+# Check an uploaded housing document against the requested housing situation.
 @app.post("/demo-analysis/housing", response_model=HousingDocumentExtraction, dependencies=[Depends(require_token)])
 def housing_document_analysis(req: HousingDocumentRequest, cfg: Settings = Depends(get_settings)) -> HousingDocumentExtraction:
     try:
@@ -171,6 +190,7 @@ def housing_document_analysis(req: HousingDocumentRequest, cfg: Settings = Depen
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
+# Read local living costs for a demo district.
 @app.post("/demo-analysis/local-costs", response_model=LocalCostExtraction, dependencies=[Depends(require_token)])
 def local_cost_analysis(req: LocalCostRequest, cfg: Settings = Depends(get_settings)) -> LocalCostExtraction:
     try:

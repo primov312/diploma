@@ -16,6 +16,7 @@ public class ApiException extends RuntimeException {
     public HttpStatus getStatus() { return status; }
     public String getCode() { return code; }
 
+    // Shortcuts for the common error statuses.
     public static ApiException notFound(String what) {
         return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", what + " not found");
     }

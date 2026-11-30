@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
+/** Body of PUT /api/me/financial-inputs. */
 public record SaveFinancialInputsRequest(
         @NotNull @Min(1) Integer expectedRevision,
         @Digits(integer = 10, fraction = 2) BigDecimal monthlyNetIncome,

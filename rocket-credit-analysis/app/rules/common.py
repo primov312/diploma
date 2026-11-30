@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 
+# Limit a value to the range 0..1.
 def clamp01(x: float) -> float:
     return max(0.0, min(1.0, float(x)))
 
@@ -17,6 +18,7 @@ def safe_minmax(x: float, lo: float, hi: float) -> float:
     return clamp01((float(x) - lo) / (hi - lo))
 
 
+# Score of one rule, plus its reason codes and details.
 @dataclass
 class RuleResult:
     score: Optional[float]  # None when the rule had no evidence

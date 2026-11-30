@@ -6,6 +6,7 @@ import { DataTable, Money, Pill, Td } from '../../components/app/Staff';
 import { errorMessage, useApi } from '../../hooks/useApi';
 import { formatCurrency, formatUsd } from '../../utils/format';
 
+// Product form values (price kept as text while editing) and an empty form.
 type Draft = { name: string; description: string; category: string; imagePath: string; price: string };
 const EMPTY: Draft = { name: '', description: '', category: '', imagePath: '', price: '' };
 
@@ -22,6 +23,7 @@ const validate = (d: Draft, c: SellerCatalogue): Record<string, string> => {
   return errors;
 };
 
+// Labelled form control with hint and error text.
 const FormField = ({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) => (
   <div>
     <label htmlFor={id} className="block text-sm font-medium text-gray-700">{label}</label>
@@ -31,6 +33,7 @@ const FormField = ({ id, label, error, hint, children }: { id: string; label: st
   </div>
 );
 
+// Add or edit one product, with validation before sending.
 const ProductEditor = ({ catalogue, editing, onDone }: { catalogue: SellerCatalogue; editing: SellerProduct | null; onDone: () => void }) => {
   const [draft, setDraft] = useState<Draft>(editing ? { name: editing.name, description: editing.description, category: editing.category,
     imagePath: editing.imagePath, price: editing.price.toFixed(2) } : EMPTY);
@@ -42,6 +45,7 @@ const ProductEditor = ({ catalogue, editing, onDone }: { catalogue: SellerCatalo
   const set = (key: keyof Draft) => (value: string) => setDraft({ ...draft, [key]: value });
   const described = (id: keyof Draft) => ({ 'aria-invalid': Boolean(shown[id]), 'aria-describedby': shown[id] ? `${id}-error` : `${id}-hint` });
 
+  // Validate, then create or update the product.
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
@@ -97,12 +101,14 @@ const ProductEditor = ({ catalogue, editing, onDone }: { catalogue: SellerCatalo
   </Card>;
 };
 
+// The seller's product list with add, edit and show/hide actions.
 const SellerCatalogPage = () => {
   const catalogue = useApi(() => sellerApi.catalogue(), []);
   const [editing, setEditing] = useState<SellerProduct | 'new' | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Show or hide a product in the marketplace.
   const toggle = async (p: SellerProduct) => {
     setBusy(p.id);
     setError(null);

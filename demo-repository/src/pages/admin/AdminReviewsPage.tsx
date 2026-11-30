@@ -8,6 +8,7 @@ import { cn } from '../../utils/cn';
 
 /** Requests the automatic check left in REVIEW. Deciding them is the human intervention step (GDPR Art. 22(3)). */
 const AdminReviewsPage = () => {
+  // The OPEN/DECIDED tab is kept in the URL.
   const [params, setParams] = useSearchParams();
   const state = params.get('state') === 'DECIDED' ? 'DECIDED' : 'OPEN';
   const list = useApi(() => adminApi.reviews(state), [state]);

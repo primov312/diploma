@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
+/** Request and response bodies of the application endpoints. */
 public final class ApplicationDtos {
     private ApplicationDtos() {}
 
@@ -25,6 +26,7 @@ public final class ApplicationDtos {
             Long quoteId
     ) {}
 
+    /** An application with its decision, explanation, repayment quote and review state. */
     public record ApplicationDto(
             Long id,
             String partnerSlug,

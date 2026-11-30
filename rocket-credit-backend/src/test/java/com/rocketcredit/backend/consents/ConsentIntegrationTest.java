@@ -34,21 +34,25 @@ class ConsentIntegrationTest extends AbstractIntegrationTest {
     @Autowired DemoSignalService signals;
     @Autowired ObjectMapper mapper;
 
+    /** User id by e-mail. */
     private long userId(String email) {
         return testJdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }
 
+    /** Register a customer without any recorded consent. */
     private MockHttpSession newCustomerWithoutConsent(String email) throws Exception {
         registerWithoutConsent(email, "password-123");
         return login(email, "password-123");
     }
 
+    /** Give or withdraw one consent through the API. */
     private void setConsent(MockHttpSession session, String purpose, boolean granted) throws Exception {
         mvc.perform(withCsrf(put("/api/me/consents/" + purpose).session(session).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"granted\":" + granted + "}"), fetchCsrf()))
                 .andExpect(status().isOk());
     }
 
+    /** Number of consent records for a user and purpose. */
     private int auditRows(long userId, String purpose) {
         return testJdbc.queryForObject("SELECT count(*) FROM consent_records WHERE user_id=? AND purpose=?", Integer.class, userId, purpose);
     }

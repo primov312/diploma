@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { agreeToFootprint } from './support/consent';
 
+// Wait until the backend is healthy before any test starts.
 test.beforeAll(async ({ request }) => {
   await expect.poll(async () => {
     try { return (await request.get('/actuator/health')).status(); }
@@ -9,6 +10,7 @@ test.beforeAll(async ({ request }) => {
   }, { timeout: 30_000 }).toBe(200);
 });
 
+// Create a fresh customer account.
 async function register(page: Page) {
   await page.goto('/register');
   await page.getByLabel('Name').fill('Riley Review');
@@ -33,8 +35,10 @@ async function setHousing(page: Page, housingSituation: 'RENTING' | 'OWNER') {
   await page.reload();
 }
 
+// The Save button of the monthly living costs panel.
 const saveCosts = (page: Page) => page.getByRole('complementary', { name: 'Monthly living costs' }).getByRole('button', { name: 'Save', exact: true });
 
+// Save the demo address used by the tests.
 async function saveAddress(page: Page) {
   await page.getByRole('navigation', { name: 'Dashboard sections' }).getByRole('link', { name: 'Budget' }).click();
   await page.getByLabel('Postal code', { exact: true }).fill('1051');

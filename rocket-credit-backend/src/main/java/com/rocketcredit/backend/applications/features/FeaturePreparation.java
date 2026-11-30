@@ -15,10 +15,13 @@ public interface FeaturePreparation {
         }
     }
 
+    /** Collect the three feature sections for one application. */
     Sections prepare(FeatureProviders.Context ctx);
 
+    /** Which implementation produced the sections. */
     CreditApplicationEntity.PreparationMode mode();
 
+    /** Attach amount, cap and AI flag to the sections. */
     static FeatureBundle toBundle(Sections s, BigDecimal requestedAmount, BigDecimal partnerCap, boolean useAi,
                                   FeatureProviders.Context ctx) {
         var affordability = s.affordability();

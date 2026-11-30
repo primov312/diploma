@@ -24,14 +24,17 @@ from app import demo_source
 from app.collect import CollectError, collect
 from app.settings import Settings
 
+# FastAPI application of the collector service.
 app = FastAPI(title="Rocket Credit - Footprint Collector", version="1.0.0")
 
 
+# Settings are read from the environment once and cached.
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
 
 
+# Dependency that checks the shared backend token on /collect.
 def require_token(x_collector_token: Optional[str] = Header(default=None), cfg: Settings = Depends(get_settings)) -> None:
     if not cfg.shared_secret:
         return
@@ -39,31 +42,37 @@ def require_token(x_collector_token: Optional[str] = Header(default=None), cfg: 
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid collector token")
 
 
+# Request body for /collect: the public page address the user entered.
 class CollectRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(..., min_length=8, max_length=300)
 
 
+# Return collection errors as {code, message} with their own HTTP status.
 @app.exception_handler(CollectError)
 def collect_error_handler(_: Request, exc: CollectError) -> JSONResponse:
     return JSONResponse(status_code=exc.http_status, content={"code": exc.code, "message": exc.message})
 
 
+# Liveness check with the allowed hosts and the supported page format.
 @app.get("/health")
 def health(cfg: Settings = Depends(get_settings)):
     return {"status": "ok", "allowedHosts": sorted(cfg.allowed_host_set()), "format": "rocket-profile-v1"}
 
 
+# Collect the posts from an allowed public page.
 @app.post("/collect", dependencies=[Depends(require_token)])
 def collect_page(req: CollectRequest, cfg: Settings = Depends(get_settings)):
     return collect(req.url, cfg)
 
 
+# robots.txt of the bundled demo source.
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots() -> str:
     return demo_source.ROBOTS_TXT
 
 
+# Serve one of the bundled synthetic profile pages.
 @app.get("/demo-source/{slug}", response_class=HTMLResponse)
 def demo_profile(slug: str) -> str:
     html = demo_source.render(slug)

@@ -6,11 +6,13 @@ import { agreeIfAsked, agreeToFootprint } from './support/consent';
  * submit an application, revisit the saved result, log out. Screenshots for the
  * diploma land in docs/screenshots/ when SCREENSHOTS=1.
  */
+// Screenshots for docs/screenshots/ are taken only when SCREENSHOTS=1.
 const shots = process.env.SCREENSHOTS === '1';
 const shot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `../docs/screenshots/${name}.png`, fullPage: true });
 };
 
+// Move the apply form from the purchase step to the review step with a 6-month plan.
 async function reviewTerms(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Number of payments').selectOption('6');
